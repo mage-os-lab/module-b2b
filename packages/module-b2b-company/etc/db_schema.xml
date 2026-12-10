@@ -1,0 +1,116 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ *
+ * First-release B2B Company schema (per Gregor Pollak's proposal, issue #8).
+ * Flat tables; optional modules add tables + nullable columns later, no migration.
+ */
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+
+    <table name="company" resource="default" engine="innodb" comment="B2B Company">
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
+        <column xsi:type="varchar" name="name" length="255" nullable="false" comment="Company name"/>
+        <column xsi:type="smallint" name="status" unsigned="true" nullable="false" default="1"
+                comment="1 pending, 2 approved, 3 rejected, 4 blocked"/>
+        <column xsi:type="smallint" name="website_id" unsigned="true" nullable="true"
+                comment="Website the company sells on (FK to store_website - TODO add after type check)"/>
+        <column xsi:type="int" name="customer_group_id" unsigned="true" nullable="true"
+                comment="Shared PRICE group only, never membership. OPEN: coupling under discussion, see issue #8 / ADR"/>
+        <column xsi:type="int" name="main_member_id" unsigned="true" nullable="true" comment="Main contact (company_member.member_id)"/>
+        <column xsi:type="varchar" name="payment_terms" length="32" nullable="true" comment="Payment terms code, e.g. net_30"/>
+        <column xsi:type="varchar" name="email" length="255" nullable="true" comment="Company email"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
+        <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="entity_id"/>
+        </constraint>
+        <index referenceId="COMPANY_STATUS" indexType="btree">
+            <column name="status"/>
+        </index>
+        <index referenceId="COMPANY_WEBSITE_ID" indexType="btree">
+            <column name="website_id"/>
+        </index>
+        <index referenceId="COMPANY_CUSTOMER_GROUP_ID" indexType="btree">
+            <column name="customer_group_id"/>
+        </index>
+    </table>
+
+    <table name="company_member" resource="default" engine="innodb" comment="B2B Company Member (customer-to-company membership)">
+        <column xsi:type="int" name="member_id" unsigned="true" nullable="false" identity="true" comment="Member ID"/>
+        <column xsi:type="int" name="company_id" unsigned="true" nullable="false" comment="Company ID"/>
+        <column xsi:type="int" name="customer_id" unsigned="true" nullable="true" comment="Native customer id, null until invite accepted"/>
+        <column xsi:type="varchar" name="invite_email" length="255" nullable="true" comment="Email while invited"/>
+        <column xsi:type="timestamp" name="invited_at" on_update="false" nullable="true" comment="Invited At (part of invite token)"/>
+        <column xsi:type="varchar" name="role_code" length="32" nullable="false" default="buyer" comment="Base role: admin or buyer"/>
+        <column xsi:type="smallint" name="status" unsigned="true" nullable="false" default="1"
+                comment="1 invited, 2 active, 3 disabled (never deleted)"/>
+        <column xsi:type="varchar" name="job_title" length="255" nullable="true" comment="Job title"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="member_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="COMPANY_MEMBER_COMPANY_ID_COMPANY_ENTITY_ID"
+                    table="company_member" column="company_id"
+                    referenceTable="company" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="unique" referenceId="COMPANY_MEMBER_COMPANY_ID_CUSTOMER_ID">
+            <column name="company_id"/>
+            <column name="customer_id"/>
+        </constraint>
+        <index referenceId="COMPANY_MEMBER_CUSTOMER_ID" indexType="btree">
+            <column name="customer_id"/>
+        </index>
+    </table>
+
+    <table name="company_address" resource="default" engine="innodb" comment="B2B Company Address (owned by company, not customer)">
+        <column xsi:type="int" name="address_id" unsigned="true" nullable="false" identity="true" comment="Address ID"/>
+        <column xsi:type="int" name="company_id" unsigned="true" nullable="false" comment="Company ID"/>
+        <column xsi:type="varchar" name="type" length="16" nullable="false" default="billing" comment="legal, billing or shipping"/>
+        <column xsi:type="varchar" name="street" length="255" nullable="true" comment="Street"/>
+        <column xsi:type="varchar" name="city" length="255" nullable="true" comment="City"/>
+        <column xsi:type="varchar" name="region" length="255" nullable="true" comment="Region"/>
+        <column xsi:type="varchar" name="postcode" length="32" nullable="true" comment="Postcode"/>
+        <column xsi:type="varchar" name="country_id" length="4" nullable="true" comment="Country ID"/>
+        <column xsi:type="varchar" name="telephone" length="32" nullable="true" comment="Telephone"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="address_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="COMPANY_ADDRESS_COMPANY_ID_COMPANY_ENTITY_ID"
+                    table="company_address" column="company_id"
+                    referenceTable="company" referenceColumn="entity_id" onDelete="CASCADE"/>
+    </table>
+
+    <table name="company_status_history" resource="default" engine="innodb" comment="B2B Company status change log">
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
+        <column xsi:type="int" name="company_id" unsigned="true" nullable="false" comment="Company ID"/>
+        <column xsi:type="smallint" name="status" unsigned="true" nullable="false" comment="Status value"/>
+        <column xsi:type="varchar" name="actor" length="255" nullable="true" comment="Who changed it"/>
+        <column xsi:type="text" name="reason" nullable="true" comment="Reason"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="entity_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="COMPANY_STATUS_HISTORY_COMPANY_ID_COMPANY_ENTITY_ID"
+                    table="company_status_history" column="company_id"
+                    referenceTable="company" referenceColumn="entity_id" onDelete="CASCADE"/>
+    </table>
+
+    <table name="company_payment_method" resource="default" engine="innodb" comment="B2B Company allowed payment methods">
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
+        <column xsi:type="int" name="company_id" unsigned="true" nullable="false" comment="Company ID"/>
+        <column xsi:type="varchar" name="method_code" length="64" nullable="false" comment="Payment method code, e.g. purchaseorder"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="entity_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="COMPANY_PAYMENT_METHOD_COMPANY_ID_COMPANY_ENTITY_ID"
+                    table="company_payment_method" column="company_id"
+                    referenceTable="company" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="unique" referenceId="COMPANY_PAYMENT_METHOD_COMPANY_ID_METHOD_CODE">
+            <column name="company_id"/>
+            <column name="method_code"/>
+        </constraint>
+    </table>
+
+</schema>

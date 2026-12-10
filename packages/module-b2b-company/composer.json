@@ -1,0 +1,24 @@
+{
+    "name": "mage-os/module-b2b-company",
+    "description": "Mage-OS B2B Company core: companies, members and company addresses.",
+    "type": "magento2-module",
+    "license": ["OSL-3.0", "AFL-3.0"],
+    "require": {
+        "php": "~8.3.0||~8.4.0||~8.5.0",
+        "magento/framework": "^103.0",
+        "magento/module-customer": "*",
+        "magento/module-store": "*",
+        "magento/module-backend": "*"
+    },
+    "autoload": {
+        "files": ["registration.php"],
+        "psr-4": {
+            "MageOS\\B2BCompany\\": ""
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "1.x-dev"
+        }
+    }
+}

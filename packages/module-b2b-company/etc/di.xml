@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <preference for="MageOS\B2BCompany\Api\Data\CompanyInterface" type="MageOS\B2BCompany\Model\Company"/>
+    <preference for="MageOS\B2BCompany\Api\Data\CompanyMemberInterface" type="MageOS\B2BCompany\Model\CompanyMember"/>
+    <preference for="MageOS\B2BCompany\Api\Data\CompanyAddressInterface" type="MageOS\B2BCompany\Model\CompanyAddress"/>
+    <preference for="MageOS\B2BCompany\Api\CompanyRepositoryInterface" type="MageOS\B2BCompany\Model\CompanyRepository"/>
+    <preference for="MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface" type="MageOS\B2BCompany\Model\CompanyMemberRepository"/>
+</config>

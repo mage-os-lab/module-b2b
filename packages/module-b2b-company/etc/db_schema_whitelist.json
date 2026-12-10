@@ -1,0 +1,87 @@
+{
+    "company": {
+        "column": {
+            "entity_id": true,
+            "name": true,
+            "status": true,
+            "website_id": true,
+            "customer_group_id": true,
+            "main_member_id": true,
+            "payment_terms": true,
+            "email": true,
+            "created_at": true,
+            "updated_at": true
+        },
+        "index": {
+            "COMPANY_STATUS": true,
+            "COMPANY_WEBSITE_ID": true,
+            "COMPANY_CUSTOMER_GROUP_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "company_member": {
+        "column": {
+            "member_id": true,
+            "company_id": true,
+            "customer_id": true,
+            "invite_email": true,
+            "invited_at": true,
+            "role_code": true,
+            "status": true,
+            "job_title": true
+        },
+        "index": {
+            "COMPANY_MEMBER_CUSTOMER_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "COMPANY_MEMBER_COMPANY_ID_COMPANY_ENTITY_ID": true,
+            "COMPANY_MEMBER_COMPANY_ID_CUSTOMER_ID": true
+        }
+    },
+    "company_address": {
+        "column": {
+            "address_id": true,
+            "company_id": true,
+            "type": true,
+            "street": true,
+            "city": true,
+            "region": true,
+            "postcode": true,
+            "country_id": true,
+            "telephone": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "COMPANY_ADDRESS_COMPANY_ID_COMPANY_ENTITY_ID": true
+        }
+    },
+    "company_status_history": {
+        "column": {
+            "entity_id": true,
+            "company_id": true,
+            "status": true,
+            "actor": true,
+            "reason": true,
+            "created_at": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "COMPANY_STATUS_HISTORY_COMPANY_ID_COMPANY_ENTITY_ID": true
+        }
+    },
+    "company_payment_method": {
+        "column": {
+            "entity_id": true,
+            "company_id": true,
+            "method_code": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "COMPANY_PAYMENT_METHOD_COMPANY_ID_COMPANY_ENTITY_ID": true,
+            "COMPANY_PAYMENT_METHOD_COMPANY_ID_METHOD_CODE": true
+        }
+    }
+}

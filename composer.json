@@ -1,0 +1,20 @@
+{
+    "name": "mage-os/module-b2b",
+    "description": "Development monorepo for the Mage-OS B2B suite.",
+    "type": "project",
+    "license": ["OSL-3.0", "AFL-3.0"],
+    "require": {
+        "php": "~8.3.0||~8.4.0||~8.5.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "MageOS\\B2BCompany\\": "packages/module-b2b-company/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    }
+}

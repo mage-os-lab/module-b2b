@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="MageOS_B2BCompany::company"
+             title="B2B Companies"
+             translate="title"
+             module="MageOS_B2BCompany"
+             parent="Magento_Customer::customer"
+             sortOrder="50"
+             action="b2bcompany/company/index"
+             resource="MageOS_B2BCompany::company"/>
+    </menu>
+</config>
