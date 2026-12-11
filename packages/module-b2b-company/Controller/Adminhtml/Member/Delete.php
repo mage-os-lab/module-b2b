@@ -9,11 +9,12 @@ namespace MageOS\B2BCompany\Controller\Adminhtml\Member;
 
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
+use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 
-class Delete extends Action
+class Delete extends Action implements HttpPostActionInterface
 {
     public const ADMIN_RESOURCE = 'MageOS_B2BCompany::members';
 
