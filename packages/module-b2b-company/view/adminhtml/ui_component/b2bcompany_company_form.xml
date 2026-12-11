@@ -89,12 +89,20 @@
                 <notice translate="true">Payment terms code, e.g. net_30.</notice>
             </settings>
         </field>
-        <field name="website_id" formElement="input" sortOrder="50">
+        <field name="website_id" formElement="select" sortOrder="50">
             <settings>
                 <dataType>number</dataType>
-                <label translate="true">Website ID</label>
+                <label translate="true">Website</label>
                 <notice translate="true">Website the company sells on. Leave empty for all.</notice>
             </settings>
+            <formElements>
+                <select>
+                    <settings>
+                        <options class="MageOS\B2BCompany\Model\Source\Website"/>
+                        <caption translate="true">-- All Websites --</caption>
+                    </settings>
+                </select>
+            </formElements>
         </field>
         <field name="customer_group_id" formElement="select" sortOrder="60">
             <settings>
