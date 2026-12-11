@@ -1,0 +1,86 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <argument name="data" xsi:type="array">
+        <item name="js_config" xsi:type="array">
+            <item name="provider" xsi:type="string">b2bcompany_member_invite_form.b2bcompany_member_invite_form_data_source</item>
+        </item>
+        <item name="label" xsi:type="string" translate="true">Invite a Member</item>
+        <item name="template" xsi:type="string">templates/form/collapsible</item>
+    </argument>
+    <settings>
+        <buttons>
+            <button name="back" class="MageOS\B2BCompany\Block\Adminhtml\Member\Edit\BackButton"/>
+            <button name="save" class="MageOS\B2BCompany\Block\Adminhtml\Member\Invite\SendButton"/>
+        </buttons>
+        <namespace>b2bcompany_member_invite_form</namespace>
+        <dataScope>data</dataScope>
+        <deps>
+            <dep>b2bcompany_member_invite_form.b2bcompany_member_invite_form_data_source</dep>
+        </deps>
+    </settings>
+    <dataSource name="b2bcompany_member_invite_form_data_source" component="Magento_Ui/js/form/provider">
+        <settings>
+            <submitUrl path="b2bcompany/member/inviteSave"/>
+        </settings>
+        <dataProvider class="MageOS\B2BCompany\Model\Member\InviteDataProvider"
+                      name="b2bcompany_member_invite_form_data_source">
+            <settings>
+                <requestFieldName>member_id</requestFieldName>
+                <primaryFieldName>member_id</primaryFieldName>
+            </settings>
+        </dataProvider>
+    </dataSource>
+    <fieldset name="invite">
+        <settings>
+            <label translate="true">Invitation</label>
+        </settings>
+        <field name="company_id" formElement="select" sortOrder="10">
+            <settings>
+                <dataType>number</dataType>
+                <label translate="true">Company</label>
+                <validation>
+                    <rule name="required-entry" xsi:type="boolean">true</rule>
+                </validation>
+            </settings>
+            <formElements>
+                <select>
+                    <settings>
+                        <options class="MageOS\B2BCompany\Model\Source\Company"/>
+                        <caption translate="true">-- Please Select --</caption>
+                    </settings>
+                </select>
+            </formElements>
+        </field>
+        <field name="invite_email" formElement="input" sortOrder="20">
+            <settings>
+                <dataType>text</dataType>
+                <label translate="true">Email</label>
+                <notice translate="true">The invitation link is emailed here; the person activates it after signing in.</notice>
+                <validation>
+                    <rule name="required-entry" xsi:type="boolean">true</rule>
+                    <rule name="validate-email" xsi:type="boolean">true</rule>
+                </validation>
+            </settings>
+        </field>
+        <field name="role_code" formElement="select" sortOrder="30">
+            <settings>
+                <dataType>text</dataType>
+                <label translate="true">Role</label>
+            </settings>
+            <formElements>
+                <select>
+                    <settings>
+                        <options class="MageOS\B2BCompany\Model\Source\MemberRole"/>
+                    </settings>
+                </select>
+            </formElements>
+        </field>
+    </fieldset>
+</form>
