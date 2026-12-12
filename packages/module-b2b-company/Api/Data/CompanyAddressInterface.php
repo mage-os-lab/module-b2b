@@ -11,9 +11,12 @@ namespace MageOS\B2BCompany\Api\Data;
  * B2B Company Address — owned by the company, not a customer,
  * so a site address stays when an employee leaves.
  *
+ * Extensible so added fields (e.g. Lau's "site equipment") can be declared
+ * natively; customer-API visibility is governed by FieldVisibilityInterface.
+ *
  * @api
  */
-interface CompanyAddressInterface
+interface CompanyAddressInterface extends \Magento\Framework\Api\ExtensibleDataInterface
 {
     public const ADDRESS_ID = 'address_id';
     public const COMPANY_ID = 'company_id';
@@ -64,4 +67,15 @@ interface CompanyAddressInterface
     public function getTelephone(): ?string;
 
     public function setTelephone(?string $telephone): self;
+
+    /**
+     * @return \MageOS\B2BCompany\Api\Data\CompanyAddressExtensionInterface|null
+     */
+    public function getExtensionAttributes(): ?CompanyAddressExtensionInterface;
+
+    /**
+     * @param \MageOS\B2BCompany\Api\Data\CompanyAddressExtensionInterface $extensionAttributes
+     * @return $this
+     */
+    public function setExtensionAttributes(CompanyAddressExtensionInterface $extensionAttributes): self;
 }

@@ -7,11 +7,12 @@ declare(strict_types=1);
 
 namespace MageOS\B2BCompany\Model;
 
-use Magento\Framework\Model\AbstractModel;
+use Magento\Framework\Model\AbstractExtensibleModel;
+use MageOS\B2BCompany\Api\Data\CompanyMemberExtensionInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
 use MageOS\B2BCompany\Model\ResourceModel\CompanyMember as CompanyMemberResource;
 
-class CompanyMember extends AbstractModel implements CompanyMemberInterface
+class CompanyMember extends AbstractExtensibleModel implements CompanyMemberInterface
 {
     protected function _construct(): void
     {
@@ -101,5 +102,15 @@ class CompanyMember extends AbstractModel implements CompanyMemberInterface
     public function setJobTitle(?string $jobTitle): CompanyMemberInterface
     {
         return $this->setData(self::JOB_TITLE, $jobTitle);
+    }
+
+    public function getExtensionAttributes(): ?CompanyMemberExtensionInterface
+    {
+        return $this->_getExtensionAttributes();
+    }
+
+    public function setExtensionAttributes(CompanyMemberExtensionInterface $extensionAttributes): CompanyMemberInterface
+    {
+        return $this->_setExtensionAttributes($extensionAttributes);
     }
 }

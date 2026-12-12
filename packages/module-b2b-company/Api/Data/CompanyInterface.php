@@ -10,9 +10,14 @@ namespace MageOS\B2BCompany\Api\Data;
 /**
  * B2B Company entity.
  *
+ * Extensible so merchants and third-party modules can add fields natively,
+ * via their own extension_attributes.xml. The visibility of any added field
+ * on the customer API is governed separately — see FieldVisibilityInterface
+ * and docs/design/field-visibility-tiers.md (issue #8).
+ *
  * @api
  */
-interface CompanyInterface
+interface CompanyInterface extends \Magento\Framework\Api\ExtensibleDataInterface
 {
     public const ENTITY_ID = 'entity_id';
     public const NAME = 'name';
@@ -60,4 +65,15 @@ interface CompanyInterface
     public function getCreatedAt(): ?string;
 
     public function getUpdatedAt(): ?string;
+
+    /**
+     * @return \MageOS\B2BCompany\Api\Data\CompanyExtensionInterface|null
+     */
+    public function getExtensionAttributes(): ?CompanyExtensionInterface;
+
+    /**
+     * @param \MageOS\B2BCompany\Api\Data\CompanyExtensionInterface $extensionAttributes
+     * @return $this
+     */
+    public function setExtensionAttributes(CompanyExtensionInterface $extensionAttributes): self;
 }

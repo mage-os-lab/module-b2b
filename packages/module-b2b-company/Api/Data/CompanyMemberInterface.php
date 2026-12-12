@@ -11,9 +11,12 @@ namespace MageOS\B2BCompany\Api\Data;
  * B2B Company Member — a customer's membership in a company.
  * A customer can hold memberships in several companies.
  *
+ * Extensible so added fields (e.g. a per-member capability) can be declared
+ * natively; customer-API visibility is governed by FieldVisibilityInterface.
+ *
  * @api
  */
-interface CompanyMemberInterface
+interface CompanyMemberInterface extends \Magento\Framework\Api\ExtensibleDataInterface
 {
     public const MEMBER_ID = 'member_id';
     public const COMPANY_ID = 'company_id';
@@ -58,4 +61,15 @@ interface CompanyMemberInterface
     public function getJobTitle(): ?string;
 
     public function setJobTitle(?string $jobTitle): self;
+
+    /**
+     * @return \MageOS\B2BCompany\Api\Data\CompanyMemberExtensionInterface|null
+     */
+    public function getExtensionAttributes(): ?CompanyMemberExtensionInterface;
+
+    /**
+     * @param \MageOS\B2BCompany\Api\Data\CompanyMemberExtensionInterface $extensionAttributes
+     * @return $this
+     */
+    public function setExtensionAttributes(CompanyMemberExtensionInterface $extensionAttributes): self;
 }
