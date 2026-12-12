@@ -7,11 +7,12 @@ declare(strict_types=1);
 
 namespace MageOS\B2BCompany\Model;
 
-use Magento\Framework\Model\AbstractModel;
+use Magento\Framework\Model\AbstractExtensibleModel;
+use MageOS\B2BCompany\Api\Data\CompanyExtensionInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Model\ResourceModel\Company as CompanyResource;
 
-class Company extends AbstractModel implements CompanyInterface
+class Company extends AbstractExtensibleModel implements CompanyInterface
 {
     protected function _construct(): void
     {
@@ -115,5 +116,15 @@ class Company extends AbstractModel implements CompanyInterface
     {
         $value = $this->getData(self::UPDATED_AT);
         return $value === null ? null : (string) $value;
+    }
+
+    public function getExtensionAttributes(): ?CompanyExtensionInterface
+    {
+        return $this->_getExtensionAttributes();
+    }
+
+    public function setExtensionAttributes(CompanyExtensionInterface $extensionAttributes): CompanyInterface
+    {
+        return $this->_setExtensionAttributes($extensionAttributes);
     }
 }
