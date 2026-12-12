@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Email:etc/email_templates.xsd">
+    <template id="b2bcompany_invite_email_template"
+              label="B2B Company Invitation"
+              file="invite.html"
+              type="html"
+              module="MageOS_B2BCompany"
+              area="frontend"/>
+</config>

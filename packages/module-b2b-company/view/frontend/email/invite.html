@@ -1,0 +1,30 @@
+<!--@subject {{trans "You're invited to join %company_name" company_name=$company_name}} @-->
+<!--@vars {
+"var company_name":"Company name",
+"var role":"Role",
+"var accept_url":"Invitation acceptance URL",
+"var store_name":"Store name"
+} @-->
+{{template config_path="design/email/header_template"}}
+
+<table class="message-details" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+        <td>
+            <p>{{trans "Hello,"}}</p>
+            <p>
+                {{trans "You have been invited to join <strong>%company_name</strong> as a <strong>%role</strong> on %store_name." company_name=$company_name role=$role store_name=$store_name |raw}}
+            </p>
+            <p>
+                {{trans "Sign in (or create your account) and confirm to activate your company membership:"}}
+            </p>
+            <p>
+                <a href="{{var accept_url}}">{{trans "Accept the invitation"}}</a>
+            </p>
+            <p style="font-size:12px;color:#888;">
+                {{trans "If you did not expect this invitation, you can safely ignore this email."}}
+            </p>
+        </td>
+    </tr>
+</table>
+
+{{template config_path="design/email/footer_template"}}

@@ -7,11 +7,10 @@
 -->
 <page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <update handle="styles"/>
     <body>
         <referenceContainer name="content">
-            <block class="Magento\Backend\Block\Template"
-                   name="b2bcompany.company.placeholder"
-                   template="MageOS_B2BCompany::company/placeholder.phtml"/>
+            <uiComponent name="b2bcompany_company_listing"/>
         </referenceContainer>
     </body>
 </page>
