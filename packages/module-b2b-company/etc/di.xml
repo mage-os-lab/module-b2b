@@ -13,6 +13,33 @@
     <preference for="MageOS\B2BCompany\Api\CompanyRepositoryInterface" type="MageOS\B2BCompany\Model\CompanyRepository"/>
     <preference for="MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface" type="MageOS\B2BCompany\Model\CompanyMemberRepository"/>
     <preference for="MageOS\B2BCompany\Api\CompanyMemberManagementInterface" type="MageOS\B2BCompany\Model\CompanyMemberManagement"/>
+    <preference for="MageOS\B2BCompany\Api\FieldVisibilityInterface" type="MageOS\B2BCompany\Model\FieldVisibility"/>
+
+    <!--
+        The blessed path for custom fields (issue #8). Every field added to a B2B
+        entity declares its visibility tier here; di.xml merges across modules, so
+        a third party that adds a field states its tier in its own di.xml. An
+        undeclared field is admin-only (default-deny), and the customer REST/GraphQL
+        adapters enforce it. See docs/design/field-visibility-tiers.md.
+    -->
+    <type name="MageOS\B2BCompany\Model\FieldVisibility">
+        <arguments>
+            <argument name="map" xsi:type="array">
+                <item name="company" xsi:type="array">
+                    <!-- Lau's example: internal approval notes, never exposed to customers. -->
+                    <item name="approval_notes" xsi:type="string">admin</item>
+                </item>
+                <item name="company_address" xsi:type="array">
+                    <!-- Lau's example: customer-controlled site equipment (→ Site later),
+                         writable only by members with the manage_site_details capability. -->
+                    <item name="site_equipment" xsi:type="array">
+                        <item name="tier" xsi:type="string">customer_write</item>
+                        <item name="permission" xsi:type="string">manage_site_details</item>
+                    </item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
 
     <!-- Admin grid data source: maps the listing's data provider to a flat grid collection. -->
     <virtualType name="MageOS\B2BCompany\Model\ResourceModel\Company\Grid\Collection"
