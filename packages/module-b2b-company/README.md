@@ -1,0 +1,102 @@
+# Mage-OS B2B Company
+
+B2B Company core for Mage-OS: **companies**, their **members**, and **company
+addresses**, with an admin UI and an HMAC-signed member invite/accept flow.
+
+- `CompanyInterface`, `CompanyMemberInterface`, `CompanyAddressInterface` —
+  extensible entities (`ExtensibleDataInterface`) with repositories.
+- Admin grids and forms for companies and members (ACL-gated).
+- Member invite: an admin invites an email, the invitee gets a signed link and
+  binds their customer account on accept.
+
+## Requirements
+
+Mage-OS / Magento 2 (`magento/framework ^103.0`), PHP 8.3–8.5.
+
+## Install
+
+```bash
+composer require mage-os/module-b2b-company
+bin/magento module:enable MageOS_B2BCompany
+bin/magento setup:upgrade
+```
+
+## Adding a custom field — the blessed path
+
+Adding a domain-specific field to a B2B entity (a company, a member, an address,
+and later a site) is a first-class, supported operation. **Follow this path** —
+for both the extensibility and the access control it implies. Humans and coding
+agents extending this module should treat it as the one sanctioned way in, and
+never widen an entity or a resolver to expose a raw field instead.
+
+The worked example below adds `site_equipment` to a company address — a
+customer-controlled field a buyer may read and write.
+
+### 1. Declare the field (ships today)
+
+The entities are `ExtensibleDataInterface`, so you add a field from **your own**
+module with an extension attribute — nothing in core changes:
+
+```xml
+<!-- Vendor/Module/etc/extension_attributes.xml -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Api/etc/extension_attributes.xsd">
+    <extension_attributes for="MageOS\B2BCompany\Api\Data\CompanyAddressInterface">
+        <attribute code="site_equipment" type="string"/>
+    </extension_attributes>
+</config>
+```
+
+Persist and load it the usual way (e.g. a plugin on the repository's `save()` /
+`get()`), and it round-trips through the entity and the admin-token API.
+
+### 2. Declare who may see and write it (proposed — [#10])
+
+An extension attribute is, by default, **readable and writable over the customer
+GraphQL/REST API** — it is a passthrough over the entity. That is the footgun
+raised in [#8]: a field you only hid from a form still leaks over the customer
+API. The blessed path closes it by making you state a **visibility tier** for
+the field, which the customer-facing adapters enforce as an allowlist:
+
+```xml
+<!-- Vendor/Module/etc/di.xml -->
+<type name="MageOS\B2BCompany\Model\FieldVisibility">
+    <arguments>
+        <argument name="map" xsi:type="array">
+            <item name="company_address" xsi:type="array">
+                <item name="site_equipment" xsi:type="array">
+                    <item name="tier" xsi:type="string">customer_write</item>
+                    <item name="permission" xsi:type="string">manage_site_details</item>
+                </item>
+            </item>
+        </argument>
+    </arguments>
+</type>
+```
+
+**Default-deny:** a field you do not declare is admin-only and never reaches a
+customer token — so forgetting to declare one fails *closed* (hidden), never
+*open* (leaked). Tiers are `admin` (default), `customer_read`, `customer_write`;
+an optional `permission` names a capability the member must hold.
+
+> **Status.** Step 1 (extensibility) ships in this module. Step 2
+> (`FieldVisibility`) is a design proposal under review in [#10]; the rationale
+> and the full contract are in `docs/design/field-visibility-tiers.md` on that
+> branch. Until it lands, add fields via step 1 and treat customer-API exposure
+> deliberately — do not expose company data to a customer token without a
+> reviewed allowlist.
+
+[#8]: https://github.com/mage-os-lab/module-b2b/issues/8
+[#10]: https://github.com/mage-os-lab/module-b2b/pull/10
+
+## Tests
+
+Unit tests live in `Test/Unit`. Run them through the store's PHPUnit:
+
+```bash
+vendor/bin/phpunit app/code/.../MageOS/B2BCompany/Test/Unit
+```
+
+## License
+
+OSL-3.0 / AFL-3.0. Copyright © Mage-OS.
