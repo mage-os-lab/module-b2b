@@ -16,5 +16,13 @@
              sortOrder="50"
              action="b2bcompany/company/index"
              resource="MageOS_B2BCompany::company"/>
+        <add id="MageOS_B2BCompany::members"
+             title="B2B Members"
+             translate="title"
+             module="MageOS_B2BCompany"
+             parent="Magento_Customer::customer"
+             sortOrder="51"
+             action="b2bcompany/member/index"
+             resource="MageOS_B2BCompany::members"/>
     </menu>
 </config>
