@@ -7,11 +7,12 @@ declare(strict_types=1);
 
 namespace MageOS\B2BCompany\Model;
 
-use Magento\Framework\Model\AbstractModel;
+use Magento\Framework\Model\AbstractExtensibleModel;
+use MageOS\B2BCompany\Api\Data\CompanyAddressExtensionInterface;
 use MageOS\B2BCompany\Api\Data\CompanyAddressInterface;
 use MageOS\B2BCompany\Model\ResourceModel\CompanyAddress as CompanyAddressResource;
 
-class CompanyAddress extends AbstractModel implements CompanyAddressInterface
+class CompanyAddress extends AbstractExtensibleModel implements CompanyAddressInterface
 {
     protected function _construct(): void
     {
@@ -113,5 +114,15 @@ class CompanyAddress extends AbstractModel implements CompanyAddressInterface
     public function setTelephone(?string $telephone): CompanyAddressInterface
     {
         return $this->setData(self::TELEPHONE, $telephone);
+    }
+
+    public function getExtensionAttributes(): ?CompanyAddressExtensionInterface
+    {
+        return $this->_getExtensionAttributes();
+    }
+
+    public function setExtensionAttributes(CompanyAddressExtensionInterface $extensionAttributes): CompanyAddressInterface
+    {
+        return $this->_setExtensionAttributes($extensionAttributes);
     }
 }
