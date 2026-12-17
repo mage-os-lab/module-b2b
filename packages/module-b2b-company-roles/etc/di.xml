@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <preference for="MageOS\B2BCompanyRoles\Api\Data\CompanyRoleInterface"
+                type="MageOS\B2BCompanyRoles\Model\CompanyRole"/>
+    <preference for="MageOS\B2BCompanyRoles\Api\CompanyRoleRepositoryInterface"
+                type="MageOS\B2BCompanyRoles\Model\CompanyRoleRepository"/>
+
+    <!--
+        Override Company core's fail-closed default: once this module is
+        installed, capability questions are answered from the company's roles.
+    -->
+    <preference for="MageOS\B2BCompany\Api\MemberPermissionResolverInterface"
+                type="MageOS\B2BCompanyRoles\Model\MemberPermissions"/>
+</config>
