@@ -1,0 +1,152 @@
+<?php
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+declare(strict_types=1);
+
+namespace MageOS\B2BCompanyGraphQl\Test\Unit\Model\Resolver;
+
+use Magento\Framework\Api\SearchCriteriaBuilder;
+use Magento\Framework\Api\SearchCriteriaInterface;
+use Magento\Framework\Api\SearchResultsInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\GraphQl\Config\Element\Field;
+use Magento\Framework\GraphQl\Exception\GraphQlAuthorizationException;
+use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
+use Magento\GraphQl\Model\Query\ContextExtensionInterface;
+use Magento\GraphQl\Model\Query\ContextInterface;
+use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
+use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
+use MageOS\B2BCompany\Api\Data\CompanyInterface;
+use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
+use MageOS\B2BCompanyGraphQl\Model\Resolver\Companies;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
+use PHPUnit\Framework\TestCase;
+
+class CompaniesTest extends TestCase
+{
+    private CompanyMemberRepositoryInterface&MockObject $memberRepository;
+    private CompanyRepositoryInterface&MockObject $companyRepository;
+    private Companies $resolver;
+
+    protected function setUp(): void
+    {
+        $this->memberRepository = $this->createMock(CompanyMemberRepositoryInterface::class);
+        $this->companyRepository = $this->createMock(CompanyRepositoryInterface::class);
+
+        $searchCriteriaBuilder = $this->createStub(SearchCriteriaBuilder::class);
+        $searchCriteriaBuilder->method('addFilter')->willReturnSelf();
+        $searchCriteriaBuilder->method('create')->willReturn($this->createStub(SearchCriteriaInterface::class));
+
+        $this->resolver = new Companies(
+            $this->memberRepository,
+            $this->companyRepository,
+            $searchCriteriaBuilder
+        );
+    }
+
+    public function testItRejectsAGuest(): void
+    {
+        $this->memberRepository->expects(self::never())->method('getList');
+        $this->companyRepository->expects(self::never())->method('get');
+
+        $this->expectException(GraphQlAuthorizationException::class);
+
+        $this->resolver->resolve(
+            $this->createStub(Field::class),
+            $this->context(isCustomer: false, userId: 0),
+            $this->createStub(ResolveInfo::class)
+        );
+    }
+
+    public function testItReturnsOnlyTheCustomersCompaniesDedupedWithCustomerSafeFields(): void
+    {
+        // Two memberships in company 7 (must be de-duplicated) plus one in company 9.
+        $this->memberRepository->expects(self::once())->method('getList')->willReturn(
+            $this->searchResults([$this->member(7), $this->member(7), $this->member(9)])
+        );
+        // get() is called once per *unique* company, not once per membership.
+        $this->companyRepository->expects(self::exactly(2))
+            ->method('get')
+            ->willReturnCallback(fn (int $id): CompanyInterface => $this->company($id));
+
+        $result = $this->resolver->resolve(
+            $this->createStub(Field::class),
+            $this->context(isCustomer: true, userId: 42),
+            $this->createStub(ResolveInfo::class)
+        );
+
+        self::assertSame(
+            [
+                ['id' => 7, 'name' => 'Company 7', 'email' => 'c7@example.test', 'model_id' => 7],
+                ['id' => 9, 'name' => 'Company 9', 'email' => 'c9@example.test', 'model_id' => 9],
+            ],
+            $result
+        );
+    }
+
+    public function testItSkipsAMembershipWhoseCompanyNoLongerExists(): void
+    {
+        $this->memberRepository->expects(self::once())->method('getList')->willReturn(
+            $this->searchResults([$this->member(7), $this->member(9)])
+        );
+        $this->companyRepository->expects(self::exactly(2))->method('get')->willReturnCallback(function (int $id): CompanyInterface {
+            if ($id === 9) {
+                throw new NoSuchEntityException(__('gone'));
+            }
+            return $this->company($id);
+        });
+
+        $result = $this->resolver->resolve(
+            $this->createStub(Field::class),
+            $this->context(isCustomer: true, userId: 42),
+            $this->createStub(ResolveInfo::class)
+        );
+
+        self::assertCount(1, $result);
+        self::assertSame(7, $result[0]['id']);
+    }
+
+    private function context(bool $isCustomer, int $userId): ContextInterface&Stub
+    {
+        $extension = $this->createStub(ContextExtensionInterface::class);
+        $extension->method('getIsCustomer')->willReturn($isCustomer);
+
+        $context = $this->createStub(ContextInterface::class);
+        $context->method('getExtensionAttributes')->willReturn($extension);
+        $context->method('getUserId')->willReturn($userId);
+
+        return $context;
+    }
+
+    private function member(int $companyId): CompanyMemberInterface&Stub
+    {
+        $member = $this->createStub(CompanyMemberInterface::class);
+        $member->method('getCompanyId')->willReturn($companyId);
+
+        return $member;
+    }
+
+    private function company(int $id): CompanyInterface&Stub
+    {
+        $company = $this->createStub(CompanyInterface::class);
+        $company->method('getEntityId')->willReturn($id);
+        $company->method('getName')->willReturn("Company $id");
+        $company->method('getEmail')->willReturn("c$id@example.test");
+
+        return $company;
+    }
+
+    /**
+     * @param array<int, CompanyMemberInterface> $items
+     */
+    private function searchResults(array $items): SearchResultsInterface&Stub
+    {
+        $results = $this->createStub(SearchResultsInterface::class);
+        $results->method('getItems')->willReturn($items);
+
+        return $results;
+    }
+}
