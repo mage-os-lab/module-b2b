@@ -1,0 +1,8 @@
+{
+    "company": {
+        "column": {
+            "po_reference": true,
+            "internal_rating": true
+        }
+    }
+}

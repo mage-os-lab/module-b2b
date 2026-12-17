@@ -7,10 +7,11 @@
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
-    <!-- Sample values for the demo extension attributes (see extension_attributes.xml). -->
+    <!-- Round-trip the sample custom fields between their columns and the
+         extension attributes (see db_schema.xml / extension_attributes.xml). -->
     <type name="MageOS\B2BCompany\Api\CompanyRepositoryInterface">
-        <plugin name="b2bcompany_graphql_sample_attributes"
-                type="MageOS\B2BCompanyGraphQl\Plugin\SampleCompanyAttributes"/>
+        <plugin name="b2bcompany_graphql_custom_attribute_storage"
+                type="MageOS\B2BCompanyGraphQl\Plugin\CompanyAttributeStorage"/>
     </type>
 
     <!--
