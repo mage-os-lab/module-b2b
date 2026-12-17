@@ -92,12 +92,18 @@ class CompaniesTest extends TestCase
             $this->createStub(ResolveInfo::class)
         );
 
+        // Drop the internal `model` key (the loaded entity, carried for child resolvers).
+        $withoutModel = array_map(static function (array $company): array {
+            unset($company['model']);
+            return $company;
+        }, $result);
+
         self::assertSame(
             [
                 ['id' => 7, 'model_id' => 7, 'name' => 'Company 7', 'email' => 'c7@example.test'],
                 ['id' => 9, 'model_id' => 9, 'name' => 'Company 9', 'email' => 'c9@example.test'],
             ],
-            $result
+            $withoutModel
         );
     }
 
@@ -121,8 +127,10 @@ class CompaniesTest extends TestCase
             $this->createStub(ResolveInfo::class)
         );
 
-        self::assertSame([['id' => 7, 'model_id' => 7, 'name' => 'Company 7']], $result);
-        self::assertArrayNotHasKey('email', $result[0]);
+        $first = $result[0];
+        unset($first['model']);
+        self::assertSame(['id' => 7, 'model_id' => 7, 'name' => 'Company 7'], $first);
+        self::assertArrayNotHasKey('email', $first);
     }
 
     public function testItSkipsAMembershipWhoseCompanyNoLongerExists(): void

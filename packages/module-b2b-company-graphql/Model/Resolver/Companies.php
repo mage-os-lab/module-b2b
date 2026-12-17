@@ -13,8 +13,8 @@ use Magento\Framework\GraphQl\Config\Element\Field;
 use Magento\Framework\GraphQl\Exception\GraphQlAuthorizationException;
 use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
-use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
+use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
 use MageOS\B2BCompany\Api\FieldVisibilityInterface;
@@ -39,6 +39,7 @@ class Companies implements ResolverInterface
     /**
      * @param mixed $context
      * @return array<int, array<string, mixed>>
+     * @throws GraphQlAuthorizationException
      */
     public function resolve(Field $field, $context, ResolveInfo $info, ?array $value = null, ?array $args = null)
     {
@@ -69,6 +70,7 @@ class Companies implements ResolverInterface
 
     /**
      * @param mixed $context
+     * @throws GraphQlAuthorizationException
      */
     private function requireCustomer($context): int
     {
@@ -106,6 +108,9 @@ class Companies implements ResolverInterface
             'id' => (int) $company->getEntityId(),
             // Carried for the child resolvers; not part of the Company type.
             'model_id' => (int) $company->getEntityId(),
+            // The loaded entity, so the custom-attributes resolver can read its
+            // extension attributes without a second load. Not a Company field.
+            'model' => $company,
         ] + $attributes;
     }
 }

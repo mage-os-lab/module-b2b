@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<!--
+    Two sample custom fields on Company, standing in for fields a merchant or a
+    third-party module would add (issue #8). `po_reference` is customer-facing;
+    `internal_rating` is admin-only. Their visibility tiers are declared in this
+    module's di.xml, and the customer GraphQL adapter exposes them through
+    FieldVisibility — so default-deny is demonstrable end-to-end on real
+    extension attributes, not just static fields.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Api/etc/extension_attributes.xsd">
+    <extension_attributes for="MageOS\B2BCompany\Api\Data\CompanyInterface">
+        <attribute code="po_reference" type="string"/>
+        <attribute code="internal_rating" type="string"/>
+    </extension_attributes>
+</config>
