@@ -1,0 +1,39 @@
+# Copyright © Mage-OS. All rights reserved.
+# See LICENSE for license details.
+
+type Query {
+    companies: [Company!]!
+        @resolver(class: "MageOS\\B2BCompanyGraphQl\\Model\\Resolver\\Companies")
+        @doc(description: "Companies the authenticated customer is an active member of. Empty when the customer has no active memberships; guests are rejected.")
+}
+
+type Company @doc(description: "A B2B company the authenticated customer belongs to. Only customer-tier fields are exposed here — admin-only fields are intentionally absent from this type, so they cannot be read through a customer token.") {
+    id: Int! @doc(description: "Company entity id.")
+    name: String! @doc(description: "Company name.")
+    email: String @doc(description: "Company contact email.")
+    members: [CompanyMember!]!
+        @resolver(class: "MageOS\\B2BCompanyGraphQl\\Model\\Resolver\\CompanyMembers")
+        @doc(description: "Members of the company. Reachable only for a company the customer belongs to; per-role filtering of this list arrives with CompanyRoles.")
+    addresses: [CompanyAddress!]!
+        @resolver(class: "MageOS\\B2BCompanyGraphQl\\Model\\Resolver\\CompanyAddresses")
+        @doc(description: "Addresses owned by the company.")
+}
+
+type CompanyMember @doc(description: "A customer's membership in a company.") {
+    id: Int! @doc(description: "Membership id.")
+    email: String @doc(description: "The email address the membership was issued to.")
+    role: String! @doc(description: "Member role code, e.g. admin or buyer.")
+    status: String! @doc(description: "Membership status label, e.g. Invited or Active.")
+    job_title: String @doc(description: "Optional job title.")
+}
+
+type CompanyAddress @doc(description: "An address owned by the company (not by a customer), so it survives staff changes.") {
+    id: Int! @doc(description: "Address id.")
+    type: String! @doc(description: "Address type, e.g. legal, billing or shipping.")
+    street: String @doc(description: "Street line(s).")
+    city: String @doc(description: "City.")
+    region: String @doc(description: "Region or state.")
+    postcode: String @doc(description: "Postal code.")
+    country_id: String @doc(description: "Two-letter country code.")
+    telephone: String @doc(description: "Contact telephone.")
+}
