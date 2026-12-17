@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<!--
+    Storage for the two sample custom fields (see extension_attributes.xml).
+    Declarative schema merges across modules, so this module adds nullable
+    columns to the Company table without touching core (Gregor's "modules add
+    nullable columns, no migration" rule, issue #8). A repository plugin maps
+    these columns to/from the extension attributes.
+
+    Note: bundling storage with the GraphQL adapter is a demo convenience; a
+    production field would own its storage in a domain module that adapters
+    depend on, not in the adapter itself.
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="company" resource="default" engine="innodb" comment="B2B Company">
+        <column xsi:type="varchar" name="po_reference" length="64" nullable="true"
+                comment="Customer PO reference (sample customer-facing custom field)"/>
+        <column xsi:type="varchar" name="internal_rating" length="16" nullable="true"
+                comment="Internal admin rating (sample admin-only custom field)"/>
+    </table>
+</schema>

@@ -20,6 +20,8 @@ use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
+use MageOS\B2BCompany\Api\FieldVisibilityInterface;
+use MageOS\B2BCompany\Model\FieldVisibility;
 use MageOS\B2BCompanyGraphQl\Model\Resolver\Companies;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -36,14 +38,26 @@ class CompaniesTest extends TestCase
         $this->memberRepository = $this->createMock(CompanyMemberRepositoryInterface::class);
         $this->companyRepository = $this->createMock(CompanyRepositoryInterface::class);
 
+        // Default: both exposed fields are customer-readable.
+        $this->resolver = $this->makeResolver(new FieldVisibility([
+            'company' => [
+                'name' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'email' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+            ],
+        ]));
+    }
+
+    private function makeResolver(FieldVisibility $fieldVisibility): Companies
+    {
         $searchCriteriaBuilder = $this->createStub(SearchCriteriaBuilder::class);
         $searchCriteriaBuilder->method('addFilter')->willReturnSelf();
         $searchCriteriaBuilder->method('create')->willReturn($this->createStub(SearchCriteriaInterface::class));
 
-        $this->resolver = new Companies(
+        return new Companies(
             $this->memberRepository,
             $this->companyRepository,
-            $searchCriteriaBuilder
+            $searchCriteriaBuilder,
+            $fieldVisibility
         );
     }
 
@@ -78,13 +92,45 @@ class CompaniesTest extends TestCase
             $this->createStub(ResolveInfo::class)
         );
 
+        // Drop the internal `model` key (the loaded entity, carried for child resolvers).
+        $withoutModel = array_map(static function (array $company): array {
+            unset($company['model']);
+            return $company;
+        }, $result);
+
         self::assertSame(
             [
-                ['id' => 7, 'name' => 'Company 7', 'email' => 'c7@example.test', 'model_id' => 7],
-                ['id' => 9, 'name' => 'Company 9', 'email' => 'c9@example.test', 'model_id' => 9],
+                ['id' => 7, 'model_id' => 7, 'name' => 'Company 7', 'email' => 'c7@example.test'],
+                ['id' => 9, 'model_id' => 9, 'name' => 'Company 9', 'email' => 'c9@example.test'],
             ],
-            $result
+            $withoutModel
         );
+    }
+
+    public function testItStripsFieldsThatAreNotCustomerReadable(): void
+    {
+        // Only `name` is customer-readable; `email` is undeclared, so default-deny
+        // drops it from the response even though the resolver builds it. This is
+        // the enforcement the schema alone cannot give for dynamic fields.
+        $resolver = $this->makeResolver(new FieldVisibility([
+            'company' => ['name' => FieldVisibilityInterface::TIER_CUSTOMER_READ],
+        ]));
+
+        $this->memberRepository->expects(self::once())->method('getList')->willReturn(
+            $this->searchResults([$this->member(7)])
+        );
+        $this->companyRepository->expects(self::once())->method('get')->willReturn($this->company(7));
+
+        $result = $resolver->resolve(
+            $this->createStub(Field::class),
+            $this->context(isCustomer: true, userId: 42),
+            $this->createStub(ResolveInfo::class)
+        );
+
+        $first = $result[0];
+        unset($first['model']);
+        self::assertSame(['id' => 7, 'model_id' => 7, 'name' => 'Company 7'], $first);
+        self::assertArrayNotHasKey('email', $first);
     }
 
     public function testItSkipsAMembershipWhoseCompanyNoLongerExists(): void

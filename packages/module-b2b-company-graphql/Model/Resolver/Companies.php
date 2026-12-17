@@ -13,10 +13,11 @@ use Magento\Framework\GraphQl\Config\Element\Field;
 use Magento\Framework\GraphQl\Exception\GraphQlAuthorizationException;
 use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
-use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
+use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
+use MageOS\B2BCompany\Api\FieldVisibilityInterface;
 use MageOS\B2BCompany\Model\MemberStatus;
 
 /**
@@ -30,13 +31,15 @@ class Companies implements ResolverInterface
     public function __construct(
         private readonly CompanyMemberRepositoryInterface $memberRepository,
         private readonly CompanyRepositoryInterface $companyRepository,
-        private readonly SearchCriteriaBuilder $searchCriteriaBuilder
+        private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
+        private readonly FieldVisibilityInterface $fieldVisibility
     ) {
     }
 
     /**
      * @param mixed $context
      * @return array<int, array<string, mixed>>
+     * @throws GraphQlAuthorizationException
      */
     public function resolve(Field $field, $context, ResolveInfo $info, ?array $value = null, ?array $args = null)
     {
@@ -67,6 +70,7 @@ class Companies implements ResolverInterface
 
     /**
      * @param mixed $context
+     * @throws GraphQlAuthorizationException
      */
     private function requireCustomer($context): int
     {
@@ -81,19 +85,32 @@ class Companies implements ResolverInterface
     }
 
     /**
-     * Expose only the customer-tier fields. Admin-only columns (status,
-     * payment_terms, customer_group_id, …) are intentionally not surfaced.
+     * The entity's customer-facing attributes run through FieldVisibility, so a
+     * field reaches the response only if it is declared customer-readable. This
+     * is default-deny by declaration, not by what this method happens to list:
+     * add an admin-tier field here and it is stripped rather than leaked.
+     * Identity keys are not fields, so they stay out of the filter.
      *
      * @return array<string, mixed>
      */
     private function flatten(CompanyInterface $company): array
     {
+        $attributes = $this->fieldVisibility->filterReadable(
+            'company',
+            [
+                'name' => (string) $company->getName(),
+                'email' => $company->getEmail(),
+            ],
+            FieldVisibilityInterface::AUDIENCE_CUSTOMER
+        );
+
         return [
             'id' => (int) $company->getEntityId(),
-            'name' => (string) $company->getName(),
-            'email' => $company->getEmail(),
             // Carried for the child resolvers; not part of the Company type.
             'model_id' => (int) $company->getEntityId(),
-        ];
+            // The loaded entity, so the custom-attributes resolver can read its
+            // extension attributes without a second load. Not a Company field.
+            'model' => $company,
+        ] + $attributes;
     }
 }

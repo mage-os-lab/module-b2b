@@ -17,22 +17,38 @@
     <preference for="MageOS\B2BCompany\Api\FieldVisibilityInterface" type="MageOS\B2BCompany\Model\FieldVisibility"/>
 
     <!--
-        The blessed path for custom fields (issue #8). Every field added to a B2B
-        entity declares its visibility tier here; di.xml merges across modules, so
-        a third party that adds a field states its tier in its own di.xml. An
-        undeclared field is admin-only (default-deny), and the customer REST/GraphQL
-        adapters enforce it. See docs/design/field-visibility-tiers.md.
+        Field visibility tiers (issue #8). Keys are logical API field names, not
+        DB columns. Every field a customer-facing adapter may expose is declared
+        customer_read here; anything not listed is admin-only (default-deny), so
+        the customer GraphQL/REST resolvers fail closed. di.xml merges across
+        modules, so a third party that adds a field declares its tier in its own
+        di.xml. See docs/design/field-visibility-tiers.md.
     -->
     <type name="MageOS\B2BCompany\Model\FieldVisibility">
         <arguments>
             <argument name="map" xsi:type="array">
                 <item name="company" xsi:type="array">
-                    <!-- Lau's example: internal approval notes, never exposed to customers. -->
+                    <item name="name" xsi:type="string">customer_read</item>
+                    <item name="email" xsi:type="string">customer_read</item>
+                    <!-- Admin-only example (Lau's #8): declared so it is never exposed. -->
                     <item name="approval_notes" xsi:type="string">admin</item>
                 </item>
+                <item name="company_member" xsi:type="array">
+                    <item name="email" xsi:type="string">customer_read</item>
+                    <item name="role" xsi:type="string">customer_read</item>
+                    <item name="status" xsi:type="string">customer_read</item>
+                    <item name="job_title" xsi:type="string">customer_read</item>
+                </item>
                 <item name="company_address" xsi:type="array">
-                    <!-- Lau's example: customer-controlled site equipment (→ Site later),
-                         writable only by members with the manage_site_details capability. -->
+                    <item name="type" xsi:type="string">customer_read</item>
+                    <item name="street" xsi:type="string">customer_read</item>
+                    <item name="city" xsi:type="string">customer_read</item>
+                    <item name="region" xsi:type="string">customer_read</item>
+                    <item name="postcode" xsi:type="string">customer_read</item>
+                    <item name="country_id" xsi:type="string">customer_read</item>
+                    <item name="telephone" xsi:type="string">customer_read</item>
+                    <!-- Customer-controlled site equipment (→ Site later), writable
+                         only by members with the manage_site_details capability. -->
                     <item name="site_equipment" xsi:type="array">
                         <item name="tier" xsi:type="string">customer_write</item>
                         <item name="permission" xsi:type="string">manage_site_details</item>

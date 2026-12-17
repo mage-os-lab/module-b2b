@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- Round-trip the sample custom fields between their columns and the
+         extension attributes (see db_schema.xml / extension_attributes.xml). -->
+    <type name="MageOS\B2BCompany\Api\CompanyRepositoryInterface">
+        <plugin name="b2bcompany_graphql_custom_attribute_storage"
+                type="MageOS\B2BCompanyGraphQl\Plugin\CompanyAttributeStorage"/>
+    </type>
+
+    <!--
+        This module declares the tiers for the fields it adds, in its own di.xml —
+        the "a third party states its tier in its own module" path from issue #8.
+        These items merge into the FieldVisibility map defined by Company core.
+    -->
+    <type name="MageOS\B2BCompany\Model\FieldVisibility">
+        <arguments>
+            <argument name="map" xsi:type="array">
+                <item name="company" xsi:type="array">
+                    <item name="po_reference" xsi:type="string">customer_write</item>
+                    <item name="internal_rating" xsi:type="string">admin</item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
+</config>

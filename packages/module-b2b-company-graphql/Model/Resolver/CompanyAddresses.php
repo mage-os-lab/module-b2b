@@ -14,6 +14,7 @@ use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use MageOS\B2BCompany\Api\CompanyAddressRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyAddressInterface;
+use MageOS\B2BCompany\Api\FieldVisibilityInterface;
 
 /**
  * Addresses owned by a company. Reachable only through a Company the entry
@@ -23,7 +24,8 @@ class CompanyAddresses implements ResolverInterface
 {
     public function __construct(
         private readonly CompanyAddressRepositoryInterface $addressRepository,
-        private readonly SearchCriteriaBuilder $searchCriteriaBuilder
+        private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
+        private readonly FieldVisibilityInterface $fieldVisibility
     ) {
     }
 
@@ -45,16 +47,20 @@ class CompanyAddresses implements ResolverInterface
         $addresses = [];
         foreach ($this->addressRepository->getList($criteria)->getItems() as $address) {
             /** @var CompanyAddressInterface $address */
-            $addresses[] = [
-                'id' => (int) $address->getAddressId(),
-                'type' => $address->getType(),
-                'street' => $address->getStreet(),
-                'city' => $address->getCity(),
-                'region' => $address->getRegion(),
-                'postcode' => $address->getPostcode(),
-                'country_id' => $address->getCountryId(),
-                'telephone' => $address->getTelephone(),
-            ];
+            $attributes = $this->fieldVisibility->filterReadable(
+                'company_address',
+                [
+                    'type' => $address->getType(),
+                    'street' => $address->getStreet(),
+                    'city' => $address->getCity(),
+                    'region' => $address->getRegion(),
+                    'postcode' => $address->getPostcode(),
+                    'country_id' => $address->getCountryId(),
+                    'telephone' => $address->getTelephone(),
+                ],
+                FieldVisibilityInterface::AUDIENCE_CUSTOMER
+            );
+            $addresses[] = ['id' => (int) $address->getAddressId()] + $attributes;
         }
 
         return $addresses;
