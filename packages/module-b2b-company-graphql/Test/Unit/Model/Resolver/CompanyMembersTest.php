@@ -15,6 +15,8 @@ use Magento\Framework\GraphQl\Exception\GraphQlInputException;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
+use MageOS\B2BCompany\Api\FieldVisibilityInterface;
+use MageOS\B2BCompany\Model\FieldVisibility;
 use MageOS\B2BCompany\Model\MemberStatus;
 use MageOS\B2BCompanyGraphQl\Model\Resolver\CompanyMembers;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -34,7 +36,16 @@ class CompanyMembersTest extends TestCase
         $searchCriteriaBuilder->method('addFilter')->willReturnSelf();
         $searchCriteriaBuilder->method('create')->willReturn($this->createStub(SearchCriteriaInterface::class));
 
-        $this->resolver = new CompanyMembers($this->memberRepository, $searchCriteriaBuilder);
+        $fieldVisibility = new FieldVisibility([
+            'company_member' => [
+                'email' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'role' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'status' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'job_title' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+            ],
+        ]);
+
+        $this->resolver = new CompanyMembers($this->memberRepository, $searchCriteriaBuilder, $fieldVisibility);
     }
 
     public function testItThrowsWhenTheParentCompanyIsMissing(): void

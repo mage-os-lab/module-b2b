@@ -15,6 +15,8 @@ use Magento\Framework\GraphQl\Exception\GraphQlInputException;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use MageOS\B2BCompany\Api\CompanyAddressRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyAddressInterface;
+use MageOS\B2BCompany\Api\FieldVisibilityInterface;
+use MageOS\B2BCompany\Model\FieldVisibility;
 use MageOS\B2BCompanyGraphQl\Model\Resolver\CompanyAddresses;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -33,7 +35,19 @@ class CompanyAddressesTest extends TestCase
         $searchCriteriaBuilder->method('addFilter')->willReturnSelf();
         $searchCriteriaBuilder->method('create')->willReturn($this->createStub(SearchCriteriaInterface::class));
 
-        $this->resolver = new CompanyAddresses($this->addressRepository, $searchCriteriaBuilder);
+        $fieldVisibility = new FieldVisibility([
+            'company_address' => [
+                'type' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'street' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'city' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'region' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'postcode' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'country_id' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'telephone' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+            ],
+        ]);
+
+        $this->resolver = new CompanyAddresses($this->addressRepository, $searchCriteriaBuilder, $fieldVisibility);
     }
 
     public function testItThrowsWhenTheParentCompanyIsMissing(): void

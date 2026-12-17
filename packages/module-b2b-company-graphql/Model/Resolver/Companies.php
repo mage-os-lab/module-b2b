@@ -17,6 +17,7 @@ use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
+use MageOS\B2BCompany\Api\FieldVisibilityInterface;
 use MageOS\B2BCompany\Model\MemberStatus;
 
 /**
@@ -30,7 +31,8 @@ class Companies implements ResolverInterface
     public function __construct(
         private readonly CompanyMemberRepositoryInterface $memberRepository,
         private readonly CompanyRepositoryInterface $companyRepository,
-        private readonly SearchCriteriaBuilder $searchCriteriaBuilder
+        private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
+        private readonly FieldVisibilityInterface $fieldVisibility
     ) {
     }
 
@@ -81,19 +83,29 @@ class Companies implements ResolverInterface
     }
 
     /**
-     * Expose only the customer-tier fields. Admin-only columns (status,
-     * payment_terms, customer_group_id, …) are intentionally not surfaced.
+     * The entity's customer-facing attributes run through FieldVisibility, so a
+     * field reaches the response only if it is declared customer-readable. This
+     * is default-deny by declaration, not by what this method happens to list:
+     * add an admin-tier field here and it is stripped rather than leaked.
+     * Identity keys are not fields, so they stay out of the filter.
      *
      * @return array<string, mixed>
      */
     private function flatten(CompanyInterface $company): array
     {
+        $attributes = $this->fieldVisibility->filterReadable(
+            'company',
+            [
+                'name' => (string) $company->getName(),
+                'email' => $company->getEmail(),
+            ],
+            FieldVisibilityInterface::AUDIENCE_CUSTOMER
+        );
+
         return [
             'id' => (int) $company->getEntityId(),
-            'name' => (string) $company->getName(),
-            'email' => $company->getEmail(),
             // Carried for the child resolvers; not part of the Company type.
             'model_id' => (int) $company->getEntityId(),
-        ];
+        ] + $attributes;
     }
 }

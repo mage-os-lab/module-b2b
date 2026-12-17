@@ -14,6 +14,7 @@ use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
+use MageOS\B2BCompany\Api\FieldVisibilityInterface;
 use MageOS\B2BCompany\Model\MemberStatus;
 
 /**
@@ -25,7 +26,8 @@ class CompanyMembers implements ResolverInterface
 {
     public function __construct(
         private readonly CompanyMemberRepositoryInterface $memberRepository,
-        private readonly SearchCriteriaBuilder $searchCriteriaBuilder
+        private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
+        private readonly FieldVisibilityInterface $fieldVisibility
     ) {
     }
 
@@ -47,13 +49,17 @@ class CompanyMembers implements ResolverInterface
         $members = [];
         foreach ($this->memberRepository->getList($criteria)->getItems() as $member) {
             /** @var CompanyMemberInterface $member */
-            $members[] = [
-                'id' => (int) $member->getMemberId(),
-                'email' => $member->getInviteEmail(),
-                'role' => $member->getRoleCode(),
-                'status' => MemberStatus::toLabel($member->getStatus()),
-                'job_title' => $member->getJobTitle(),
-            ];
+            $attributes = $this->fieldVisibility->filterReadable(
+                'company_member',
+                [
+                    'email' => $member->getInviteEmail(),
+                    'role' => $member->getRoleCode(),
+                    'status' => MemberStatus::toLabel($member->getStatus()),
+                    'job_title' => $member->getJobTitle(),
+                ],
+                FieldVisibilityInterface::AUDIENCE_CUSTOMER
+            );
+            $members[] = ['id' => (int) $member->getMemberId()] + $attributes;
         }
 
         return $members;
