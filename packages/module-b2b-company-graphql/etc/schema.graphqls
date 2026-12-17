@@ -27,6 +27,18 @@ type CompanyCustomAttribute @doc(description: "A custom field on the company, ex
     value: String @doc(description: "Attribute value.")
 }
 
+type Mutation {
+    setCompanyCustomAttribute(input: SetCompanyCustomAttributeInput!): Company
+        @resolver(class: "MageOS\\B2BCompanyGraphQl\\Model\\Resolver\\SetCompanyCustomAttribute")
+        @doc(description: "Set a custom attribute on a company the authenticated customer belongs to. Only customer-writable fields are accepted; admin-only or read-only fields are rejected.")
+}
+
+input SetCompanyCustomAttributeInput @doc(description: "Input for setCompanyCustomAttribute.") {
+    company_id: Int! @doc(description: "The company to update; the customer must be an active member of it.")
+    code: String! @doc(description: "Attribute code to set, e.g. po_reference.")
+    value: String! @doc(description: "New value.")
+}
+
 type CompanyMember @doc(description: "A customer's membership in a company.") {
     id: Int! @doc(description: "Membership id.")
     email: String @doc(description: "The email address the membership was issued to.")

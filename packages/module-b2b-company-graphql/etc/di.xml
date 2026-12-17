@@ -23,7 +23,7 @@
         <arguments>
             <argument name="map" xsi:type="array">
                 <item name="company" xsi:type="array">
-                    <item name="po_reference" xsi:type="string">customer_read</item>
+                    <item name="po_reference" xsi:type="string">customer_write</item>
                     <item name="internal_rating" xsi:type="string">admin</item>
                 </item>
             </argument>
