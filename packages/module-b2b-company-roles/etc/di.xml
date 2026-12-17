@@ -18,4 +18,41 @@
     -->
     <preference for="MageOS\B2BCompany\Api\MemberPermissionResolverInterface"
                 type="MageOS\B2BCompanyRoles\Model\MemberPermissions"/>
+
+    <!--
+        The declared capability vocabulary, grouped for the admin picker. A module
+        that introduces a capability adds its token here; a field policy then
+        references the token by string (e.g. company.po_reference -> manage_purchasing).
+    -->
+    <type name="MageOS\B2BCompanyRoles\Model\CapabilityRegistry">
+        <arguments>
+            <argument name="capabilities" xsi:type="array">
+                <item name="Purchasing" xsi:type="array">
+                    <item name="manage_purchasing" xsi:type="string" translate="true">Manage purchasing</item>
+                </item>
+                <item name="Orders" xsi:type="array">
+                    <item name="approve_order" xsi:type="string" translate="true">Approve orders</item>
+                </item>
+                <item name="Company" xsi:type="array">
+                    <item name="manage_site_details" xsi:type="string" translate="true">Manage site details</item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- Admin grid data source for the role listing. -->
+    <virtualType name="MageOS\B2BCompanyRoles\Model\ResourceModel\CompanyRole\Grid\Collection"
+                 type="Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">company_role</argument>
+            <argument name="resourceModel" xsi:type="string">MageOS\B2BCompanyRoles\Model\ResourceModel\CompanyRole</argument>
+        </arguments>
+    </virtualType>
+    <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
+        <arguments>
+            <argument name="collections" xsi:type="array">
+                <item name="b2bcompanyroles_role_listing_data_source" xsi:type="string">MageOS\B2BCompanyRoles\Model\ResourceModel\CompanyRole\Grid\Collection</item>
+            </argument>
+        </arguments>
+    </type>
 </config>
