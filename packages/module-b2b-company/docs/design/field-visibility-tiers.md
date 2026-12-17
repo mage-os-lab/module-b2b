@@ -42,10 +42,10 @@ A **request** has an **audience** — the token the adapter is serving:
 `customer`. An **undeclared field is `admin`**, so forgetting to declare a
 field fails *closed* (hidden), never *open* (leaked).
 
-> Ownership/IDOR stays a separate, always-on check: a `customer`-audience
+> Ownership stays a separate, always-on check: a `customer`-audience
 > request only ever resolves **its own** company/member/address rows. Tiers
 > decide *which fields* of an allowed row are visible; ownership decides
-> *which rows*.
+> *which rows*. See **Two axes: which fields vs which rows** below.
 
 ## Who may touch it: the optional `permission`
 
@@ -73,6 +73,61 @@ resources.
 (`admin` / `buyer`), so a `permission`-gated field falls back to "company
 `admin` members only" — coarse but safe. When `CompanyRoles` lands it replaces
 that fallback with real capability resolution, and **no declaration changes**.
+
+## Two axes: which fields vs which rows
+
+Field visibility is one axis — *which fields of a record a request may read or
+write*. There is a second, independent axis — *which records a request may
+reach at all* — and they compose rather than merge:
+
+- **Fields** → `FieldVisibility` (this note), keyed on `(entity, field)`.
+- **Records** → an access check the adapter runs first. In v1 that check is
+  plain **ownership**: a customer only ever resolves their own company / member
+  / address rows (and, later, their own orders). The customer GraphQL adapter
+  already enforces this.
+
+Ownership covers the common case, but some rules have to look at both the record
+*and* the user — e.g. "a buyer sees only the orders they placed, a company admin
+sees every order placed for their company." That can't be written as a static
+tier or capability token; it needs code. The intended extension point is a
+**policy class** the adapter consults for the record axis, next to
+`FieldVisibility` for the field axis:
+
+```php
+public function canView(OrderInterface $order, CustomerInterface|UserInterface $user): bool
+{
+    if ($user instanceof UserInterface) {
+        return true; // store (admin panel) user
+    }
+    if ((int) $order->getCustomerId() === (int) $user->getId()) {
+        return true; // the customer who placed it
+    }
+    // A company admin sees orders placed for a company they administer. The
+    // order snapshots the company it was bought for (Gregor's rule) and never
+    // changes it, so this is a check against the companies the user admins.
+    return in_array((int) $order->getCompanyId(), $this->adminCompanyIds((int) $user->getId()), true);
+}
+```
+
+The `permission` capability token stays for the simple, declarative case (a role
+either holds a capability or not); a policy class is for the relational case.
+**v1 ships ownership only**; policy classes land with `CompanyRoles`. Naming the
+seam now keeps the record axis from leaking into the field map.
+
+## Fields are names, not columns
+
+A `(entity, field)` entry is a **logical field name on the API surface**, not a
+database column. So a *computed* value — e.g. a store-credit balance that is the
+sum of a ledger, never a stored column — declares a tier exactly like a stored
+field:
+
+```
+company.store_credit_balance → customer_read
+```
+
+The adapter checks `isReadable('company', 'store_credit_balance', AUDIENCE_CUSTOMER)`
+by that name before it computes and returns the value. Nothing in the contract
+assumes storage.
 
 ## The blessed path (how you add a field)
 
@@ -198,6 +253,12 @@ and write it. They compose cleanly, and the value each adds is clearer together:
   `permission` into *that*.
 - **No per-store-view scoping** of custom fields in v1: a single value per
   entity. Companies are already website-scoped via `company.website_id`.
+- **Row-level access is a separate axis, kept out of the field map** (Lau's
+  policy question). Ownership covers v1; relational rules ("own orders vs all")
+  arrive as policy classes with `CompanyRoles`. See **Two axes** above.
+- **Computed / derived values are supported** (Lau's store-credit question): a
+  field is a logical name, not a column, so a ledger-derived balance declares a
+  tier like any stored field. See **Fields are names, not columns** above.
 
 ## Still open for the team
 
