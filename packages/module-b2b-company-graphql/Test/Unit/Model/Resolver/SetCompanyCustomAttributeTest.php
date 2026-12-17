@@ -22,6 +22,8 @@ use MageOS\B2BCompany\Api\Data\CompanyExtensionInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\FieldVisibilityInterface;
 use MageOS\B2BCompany\Model\FieldVisibility;
+use MageOS\B2BCompanyGraphQl\Model\CompanyValueFormatter;
+use MageOS\B2BCompanyGraphQl\Model\CustomAttributeWriter;
 use MageOS\B2BCompanyGraphQl\Model\Resolver\SetCompanyCustomAttribute;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -31,27 +33,38 @@ class SetCompanyCustomAttributeTest extends TestCase
 {
     private CompanyRepositoryInterface&MockObject $companyRepository;
     private CompanyMemberRepositoryInterface&MockObject $memberRepository;
+    private CustomAttributeWriter&MockObject $attributeWriter;
     private SetCompanyCustomAttribute $resolver;
 
     protected function setUp(): void
     {
         $this->companyRepository = $this->createMock(CompanyRepositoryInterface::class);
         $this->memberRepository = $this->createMock(CompanyMemberRepositoryInterface::class);
+        $this->attributeWriter = $this->createMock(CustomAttributeWriter::class);
 
         $searchCriteriaBuilder = $this->createStub(SearchCriteriaBuilder::class);
         $searchCriteriaBuilder->method('addFilter')->willReturnSelf();
         $searchCriteriaBuilder->method('create')->willReturn($this->createStub(SearchCriteriaInterface::class));
 
+        // name/email are customer_read (as the core map declares), so the
+        // mutation's response — built by the same formatter as the read path —
+        // carries them; po_reference is writable, internal_rating is admin.
+        $fieldVisibility = new FieldVisibility([
+            'company' => [
+                'name' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'email' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
+                'po_reference' => FieldVisibilityInterface::TIER_CUSTOMER_WRITE,
+                'internal_rating' => FieldVisibilityInterface::TIER_ADMIN,
+            ],
+        ]);
+
         $this->resolver = new SetCompanyCustomAttribute(
             $this->companyRepository,
             $this->memberRepository,
             $searchCriteriaBuilder,
-            new FieldVisibility([
-                'company' => [
-                    'po_reference' => FieldVisibilityInterface::TIER_CUSTOMER_WRITE,
-                    'internal_rating' => FieldVisibilityInterface::TIER_ADMIN,
-                ],
-            ])
+            $fieldVisibility,
+            $this->attributeWriter,
+            new CompanyValueFormatter($fieldVisibility)
         );
     }
 
@@ -69,7 +82,9 @@ class SetCompanyCustomAttributeTest extends TestCase
         $company->method('getEmail')->willReturn('acme@example.test');
 
         $this->companyRepository->expects(self::once())->method('get')->with(7)->willReturn($company);
-        $this->companyRepository->expects(self::once())->method('save')->with($company)->willReturn($company);
+        // Surgical single-column write, not a whole-entity save.
+        $this->companyRepository->expects(self::never())->method('save');
+        $this->attributeWriter->expects(self::once())->method('write')->with(7, 'po_reference', 'PO-NEW');
 
         $result = $this->resolver->resolve(
             $this->createStub(Field::class),
@@ -80,16 +95,18 @@ class SetCompanyCustomAttributeTest extends TestCase
         );
 
         self::assertSame(7, $result['id']);
+        // name/email come back through the same visibility filter as the read path.
         self::assertSame('Acme', $result['name']);
+        self::assertSame('acme@example.test', $result['email']);
         self::assertSame($company, $result['model']);
     }
 
     public function testAnAdminTierAttributeIsRejectedForACustomer(): void
     {
         $this->memberRepository->expects(self::once())->method('getList')->willReturn($this->members(1));
-        // Rejected on the write tier, before any load/save.
+        // Rejected on the write tier, before any load or write.
         $this->companyRepository->expects(self::never())->method('get');
-        $this->companyRepository->expects(self::never())->method('save');
+        $this->attributeWriter->expects(self::never())->method('write');
 
         $this->expectException(GraphQlAuthorizationException::class);
         $this->expectExceptionMessage('cannot be written');
@@ -107,6 +124,7 @@ class SetCompanyCustomAttributeTest extends TestCase
     {
         $this->memberRepository->expects(self::once())->method('getList')->willReturn($this->members(0));
         $this->companyRepository->expects(self::never())->method('get');
+        $this->attributeWriter->expects(self::never())->method('write');
 
         $this->expectException(GraphQlAuthorizationException::class);
         $this->expectExceptionMessage('not a member');
@@ -124,6 +142,7 @@ class SetCompanyCustomAttributeTest extends TestCase
     {
         $this->memberRepository->expects(self::never())->method('getList');
         $this->companyRepository->expects(self::never())->method('get');
+        $this->attributeWriter->expects(self::never())->method('write');
 
         $this->expectException(GraphQlAuthorizationException::class);
 
@@ -140,6 +159,7 @@ class SetCompanyCustomAttributeTest extends TestCase
     {
         $this->memberRepository->expects(self::never())->method('getList');
         $this->companyRepository->expects(self::never())->method('get');
+        $this->attributeWriter->expects(self::never())->method('write');
 
         $this->expectException(GraphQlInputException::class);
 
