@@ -22,6 +22,7 @@ use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
 use MageOS\B2BCompany\Api\FieldVisibilityInterface;
 use MageOS\B2BCompany\Model\FieldVisibility;
+use MageOS\B2BCompanyGraphQl\Model\CompanyValueFormatter;
 use MageOS\B2BCompanyGraphQl\Model\Resolver\Companies;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -57,7 +58,7 @@ class CompaniesTest extends TestCase
             $this->memberRepository,
             $this->companyRepository,
             $searchCriteriaBuilder,
-            $fieldVisibility
+            new CompanyValueFormatter($fieldVisibility)
         );
     }
 

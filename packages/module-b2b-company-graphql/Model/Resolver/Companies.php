@@ -15,10 +15,9 @@ use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
-use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
-use MageOS\B2BCompany\Api\FieldVisibilityInterface;
 use MageOS\B2BCompany\Model\MemberStatus;
+use MageOS\B2BCompanyGraphQl\Model\CompanyValueFormatter;
 
 /**
  * Entry point and ownership gate: resolves the companies the authenticated
@@ -32,7 +31,7 @@ class Companies implements ResolverInterface
         private readonly CompanyMemberRepositoryInterface $memberRepository,
         private readonly CompanyRepositoryInterface $companyRepository,
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
-        private readonly FieldVisibilityInterface $fieldVisibility
+        private readonly CompanyValueFormatter $formatter
     ) {
     }
 
@@ -58,7 +57,7 @@ class Companies implements ResolverInterface
                 continue;
             }
             try {
-                $companies[$companyId] = $this->flatten($this->companyRepository->get($companyId));
+                $companies[$companyId] = $this->formatter->format($this->companyRepository->get($companyId));
             } catch (NoSuchEntityException) {
                 // Membership points at a company that no longer exists; skip it.
                 continue;
@@ -82,35 +81,5 @@ class Companies implements ResolverInterface
         }
 
         return (int) $context->getUserId();
-    }
-
-    /**
-     * The entity's customer-facing attributes run through FieldVisibility, so a
-     * field reaches the response only if it is declared customer-readable. This
-     * is default-deny by declaration, not by what this method happens to list:
-     * add an admin-tier field here and it is stripped rather than leaked.
-     * Identity keys are not fields, so they stay out of the filter.
-     *
-     * @return array<string, mixed>
-     */
-    private function flatten(CompanyInterface $company): array
-    {
-        $attributes = $this->fieldVisibility->filterReadable(
-            'company',
-            [
-                'name' => (string) $company->getName(),
-                'email' => $company->getEmail(),
-            ],
-            FieldVisibilityInterface::AUDIENCE_CUSTOMER
-        );
-
-        return [
-            'id' => (int) $company->getEntityId(),
-            // Carried for the child resolvers; not part of the Company type.
-            'model_id' => (int) $company->getEntityId(),
-            // The loaded entity, so the custom-attributes resolver can read its
-            // extension attributes without a second load. Not a Company field.
-            'model' => $company,
-        ] + $attributes;
     }
 }

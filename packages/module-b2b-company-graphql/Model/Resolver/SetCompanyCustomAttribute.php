@@ -15,10 +15,11 @@ use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
-use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
 use MageOS\B2BCompany\Api\FieldVisibilityInterface;
 use MageOS\B2BCompany\Model\MemberStatus;
+use MageOS\B2BCompanyGraphQl\Model\CompanyValueFormatter;
+use MageOS\B2BCompanyGraphQl\Model\CustomAttributeWriter;
 
 /**
  * Customer mutation to write a custom attribute. Three gates, in order:
@@ -46,7 +47,9 @@ class SetCompanyCustomAttribute implements ResolverInterface
         private readonly CompanyRepositoryInterface $companyRepository,
         private readonly CompanyMemberRepositoryInterface $memberRepository,
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
-        private readonly FieldVisibilityInterface $fieldVisibility
+        private readonly FieldVisibilityInterface $fieldVisibility,
+        private readonly CustomAttributeWriter $attributeWriter,
+        private readonly CompanyValueFormatter $formatter
     ) {
     }
 
@@ -84,13 +87,20 @@ class SetCompanyCustomAttribute implements ResolverInterface
         }
 
         $company = $this->companyRepository->get($companyId);
+
+        // Surgical single-column write rather than re-saving the whole entity,
+        // so a concurrent change to another column is not clobbered.
+        $this->attributeWriter->write($companyId, $code, $newValue);
+
+        // Reflect the new value onto the loaded entity so the response — and the
+        // custom_attributes child resolver, which reads this model — is
+        // consistent without a second load.
         $setter = self::WRITERS[$code];
         $extension = $company->getExtensionAttributes();
         $extension->{$setter}($newValue);
         $company->setExtensionAttributes($extension);
-        $company = $this->companyRepository->save($company);
 
-        return $this->toCompanyValue($company);
+        return $this->formatter->format($company);
     }
 
     /**
@@ -117,22 +127,5 @@ class SetCompanyCustomAttribute implements ResolverInterface
             ->create();
 
         return $this->memberRepository->getList($criteria)->getTotalCount() > 0;
-    }
-
-    /**
-     * Shape the saved entity as the Company type expects, carrying the model for
-     * the child resolvers (custom_attributes reads it back through the filter).
-     *
-     * @return array<string, mixed>
-     */
-    private function toCompanyValue(CompanyInterface $company): array
-    {
-        return [
-            'id' => (int) $company->getEntityId(),
-            'model_id' => (int) $company->getEntityId(),
-            'model' => $company,
-            'name' => (string) $company->getName(),
-            'email' => $company->getEmail(),
-        ];
     }
 }
