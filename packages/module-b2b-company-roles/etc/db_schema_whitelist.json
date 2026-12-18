@@ -1,0 +1,26 @@
+{
+    "company_role": {
+        "column": {
+            "role_id": true,
+            "company_id": true,
+            "code": true,
+            "name": true,
+            "created_at": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "COMPANY_ROLE_COMPANY_ID_COMPANY_ENTITY_ID": true,
+            "COMPANY_ROLE_COMPANY_ID_CODE": true
+        }
+    },
+    "company_role_permission": {
+        "column": {
+            "role_id": true,
+            "resource": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "COMPANY_ROLE_PERMISSION_ROLE_ID_COMPANY_ROLE_ROLE_ID": true
+        }
+    }
+}

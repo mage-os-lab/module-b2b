@@ -17,6 +17,7 @@ use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
 use MageOS\B2BCompany\Api\FieldVisibilityInterface;
+use MageOS\B2BCompany\Api\MemberPermissionResolverInterface;
 use MageOS\B2BCompany\Model\MemberStatus;
 use MageOS\B2BCompanyGraphQl\Model\CompanyValueFormatter;
 use MageOS\B2BCompanyGraphQl\Model\CustomAttributeWriter;
@@ -48,6 +49,7 @@ class SetCompanyCustomAttribute implements ResolverInterface
         private readonly CompanyMemberRepositoryInterface $memberRepository,
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
         private readonly FieldVisibilityInterface $fieldVisibility,
+        private readonly MemberPermissionResolverInterface $memberPermissions,
         private readonly CustomAttributeWriter $attributeWriter,
         private readonly CompanyValueFormatter $formatter
     ) {
@@ -83,6 +85,15 @@ class SetCompanyCustomAttribute implements ResolverInterface
         if (!$this->fieldVisibility->isWritable('company', $code, FieldVisibilityInterface::AUDIENCE_CUSTOMER)) {
             throw new GraphQlAuthorizationException(
                 __('The field "%1" cannot be written by a customer.', $code)
+            );
+        }
+
+        // Beyond the tier, a field may require a capability. The resolver is
+        // Company core's deny-all default until a roles module grants it.
+        $permission = $this->fieldVisibility->getRequiredPermission('company', $code);
+        if ($permission !== null && !$this->memberPermissions->isAllowed($customerId, $companyId, $permission)) {
+            throw new GraphQlAuthorizationException(
+                __('You do not have the "%1" permission required to write "%2".', $permission, $code)
             );
         }
 

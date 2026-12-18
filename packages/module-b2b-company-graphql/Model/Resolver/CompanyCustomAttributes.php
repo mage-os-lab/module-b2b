@@ -13,6 +13,7 @@ use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\FieldVisibilityInterface;
+use MageOS\B2BCompany\Api\MemberPermissionResolverInterface;
 
 /**
  * The company's custom (extension-attribute) fields, as a code/value list run
@@ -36,7 +37,8 @@ class CompanyCustomAttributes implements ResolverInterface
     ];
 
     public function __construct(
-        private readonly FieldVisibilityInterface $fieldVisibility
+        private readonly FieldVisibilityInterface $fieldVisibility,
+        private readonly MemberPermissionResolverInterface $memberPermissions
     ) {
     }
 
@@ -51,6 +53,8 @@ class CompanyCustomAttributes implements ResolverInterface
             throw new GraphQlInputException(__('The company is not available to resolve its custom attributes.'));
         }
 
+        $customerId = (int) $context->getUserId();
+        $companyId = (int) $value['model']->getEntityId();
         $extension = $value['model']->getExtensionAttributes();
 
         $candidates = [];
@@ -69,9 +73,29 @@ class CompanyCustomAttributes implements ResolverInterface
 
         $result = [];
         foreach ($visible as $code => $attributeValue) {
+            // A field may also require a capability; drop it when the member
+            // lacks that capability, so the permission token gates reads too.
+            if (!$this->hasRequiredPermission($code, $customerId, $companyId)) {
+                continue;
+            }
             $result[] = ['code' => $code, 'value' => $attributeValue];
         }
 
         return $result;
+    }
+
+    /**
+     * True when the field needs no capability, or the member holds the one it
+     * needs. The capability provider is Company core's deny-all default until a
+     * roles module overrides it.
+     */
+    private function hasRequiredPermission(string $code, int $customerId, int $companyId): bool
+    {
+        $permission = $this->fieldVisibility->getRequiredPermission('company', $code);
+        if ($permission === null) {
+            return true;
+        }
+
+        return $this->memberPermissions->isAllowed($customerId, $companyId, $permission);
     }
 }

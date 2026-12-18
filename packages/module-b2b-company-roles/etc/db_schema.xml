@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <!--
+        A role is defined per company and identified by the role_code the member
+        already carries on company_member (reused, not duplicated). Capabilities
+        are normalised into company_role_permission so a role grants a set of
+        capability tokens that the field-visibility layer checks.
+    -->
+    <table name="company_role" resource="default" engine="innodb" comment="B2B company role">
+        <column xsi:type="int" name="role_id" unsigned="true" nullable="false" identity="true" comment="Role ID"/>
+        <column xsi:type="int" name="company_id" unsigned="true" nullable="true"
+                comment="Company ID; null is a reusable template (per Gregor's data model)"/>
+        <column xsi:type="varchar" name="code" length="32" nullable="false"
+                comment="Role code, matched by value to company_member.role_code"/>
+        <column xsi:type="varchar" name="name" length="255" nullable="false" comment="Human-readable role name"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false"
+                default="CURRENT_TIMESTAMP" comment="Created At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="role_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="COMPANY_ROLE_COMPANY_ID_COMPANY_ENTITY_ID"
+                    table="company_role" column="company_id"
+                    referenceTable="company" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="unique" referenceId="COMPANY_ROLE_COMPANY_ID_CODE">
+            <column name="company_id"/>
+            <column name="code"/>
+        </constraint>
+    </table>
+
+    <table name="company_role_permission" resource="default" engine="innodb" comment="Capability token granted to a role">
+        <column xsi:type="int" name="role_id" unsigned="true" nullable="false" comment="Role ID"/>
+        <column xsi:type="varchar" name="resource" length="64" nullable="false"
+                comment="Capability token, e.g. approve_order (Gregor's resource)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="role_id"/>
+            <column name="resource"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="COMPANY_ROLE_PERMISSION_ROLE_ID_COMPANY_ROLE_ROLE_ID"
+                    table="company_role_permission" column="role_id"
+                    referenceTable="company_role" referenceColumn="role_id" onDelete="CASCADE"/>
+    </table>
+</schema>

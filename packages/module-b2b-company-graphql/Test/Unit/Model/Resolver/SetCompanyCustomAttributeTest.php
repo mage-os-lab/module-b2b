@@ -21,6 +21,7 @@ use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyExtensionInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\FieldVisibilityInterface;
+use MageOS\B2BCompany\Api\MemberPermissionResolverInterface;
 use MageOS\B2BCompany\Model\FieldVisibility;
 use MageOS\B2BCompanyGraphQl\Model\CompanyValueFormatter;
 use MageOS\B2BCompanyGraphQl\Model\CustomAttributeWriter;
@@ -33,6 +34,7 @@ class SetCompanyCustomAttributeTest extends TestCase
 {
     private CompanyRepositoryInterface&MockObject $companyRepository;
     private CompanyMemberRepositoryInterface&MockObject $memberRepository;
+    private MemberPermissionResolverInterface&MockObject $memberPermissions;
     private CustomAttributeWriter&MockObject $attributeWriter;
     private SetCompanyCustomAttribute $resolver;
 
@@ -40,20 +42,24 @@ class SetCompanyCustomAttributeTest extends TestCase
     {
         $this->companyRepository = $this->createMock(CompanyRepositoryInterface::class);
         $this->memberRepository = $this->createMock(CompanyMemberRepositoryInterface::class);
+        $this->memberPermissions = $this->createMock(MemberPermissionResolverInterface::class);
         $this->attributeWriter = $this->createMock(CustomAttributeWriter::class);
 
         $searchCriteriaBuilder = $this->createStub(SearchCriteriaBuilder::class);
         $searchCriteriaBuilder->method('addFilter')->willReturnSelf();
         $searchCriteriaBuilder->method('create')->willReturn($this->createStub(SearchCriteriaInterface::class));
 
-        // name/email are customer_read (as the core map declares), so the
-        // mutation's response — built by the same formatter as the read path —
-        // carries them; po_reference is writable, internal_rating is admin.
+        // name/email are customer_read (carried by the shared formatter);
+        // po_reference is customer_write AND requires the manage_purchasing
+        // capability; internal_rating is admin.
         $fieldVisibility = new FieldVisibility([
             'company' => [
                 'name' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
                 'email' => FieldVisibilityInterface::TIER_CUSTOMER_READ,
-                'po_reference' => FieldVisibilityInterface::TIER_CUSTOMER_WRITE,
+                'po_reference' => [
+                    'tier' => FieldVisibilityInterface::TIER_CUSTOMER_WRITE,
+                    'permission' => 'manage_purchasing',
+                ],
                 'internal_rating' => FieldVisibilityInterface::TIER_ADMIN,
             ],
         ]);
@@ -63,14 +69,17 @@ class SetCompanyCustomAttributeTest extends TestCase
             $this->memberRepository,
             $searchCriteriaBuilder,
             $fieldVisibility,
+            $this->memberPermissions,
             $this->attributeWriter,
             new CompanyValueFormatter($fieldVisibility)
         );
     }
 
-    public function testAMemberCanWriteACustomerWritableAttribute(): void
+    public function testAMemberWithTheCapabilityCanWriteTheAttribute(): void
     {
         $this->memberRepository->expects(self::once())->method('getList')->willReturn($this->members(1));
+        $this->memberPermissions->expects(self::once())->method('isAllowed')
+            ->with(42, 7, 'manage_purchasing')->willReturn(true);
 
         $extension = $this->createMock(CompanyExtensionInterface::class);
         $extension->expects(self::once())->method('setPoReference')->with('PO-NEW');
@@ -101,10 +110,32 @@ class SetCompanyCustomAttributeTest extends TestCase
         self::assertSame($company, $result['model']);
     }
 
+    public function testAMemberWithoutTheCapabilityIsRejected(): void
+    {
+        // Active member and writable tier, but the role lacks manage_purchasing.
+        $this->memberRepository->expects(self::once())->method('getList')->willReturn($this->members(1));
+        $this->memberPermissions->expects(self::once())->method('isAllowed')
+            ->with(42, 7, 'manage_purchasing')->willReturn(false);
+        $this->companyRepository->expects(self::never())->method('get');
+        $this->attributeWriter->expects(self::never())->method('write');
+
+        $this->expectException(GraphQlAuthorizationException::class);
+        $this->expectExceptionMessage('manage_purchasing');
+
+        $this->resolver->resolve(
+            $this->createStub(Field::class),
+            $this->context(isCustomer: true, userId: 42),
+            $this->createStub(ResolveInfo::class),
+            null,
+            ['input' => ['company_id' => 7, 'code' => 'po_reference', 'value' => 'PO-NEW']]
+        );
+    }
+
     public function testAnAdminTierAttributeIsRejectedForACustomer(): void
     {
         $this->memberRepository->expects(self::once())->method('getList')->willReturn($this->members(1));
-        // Rejected on the write tier, before any load or write.
+        // Rejected on the write tier, before any permission check, load or write.
+        $this->memberPermissions->expects(self::never())->method('isAllowed');
         $this->companyRepository->expects(self::never())->method('get');
         $this->attributeWriter->expects(self::never())->method('write');
 
@@ -123,6 +154,7 @@ class SetCompanyCustomAttributeTest extends TestCase
     public function testANonMemberIsRejected(): void
     {
         $this->memberRepository->expects(self::once())->method('getList')->willReturn($this->members(0));
+        $this->memberPermissions->expects(self::never())->method('isAllowed');
         $this->companyRepository->expects(self::never())->method('get');
         $this->attributeWriter->expects(self::never())->method('write');
 
@@ -141,6 +173,7 @@ class SetCompanyCustomAttributeTest extends TestCase
     public function testAGuestIsRejectedBeforeAnythingIsQueried(): void
     {
         $this->memberRepository->expects(self::never())->method('getList');
+        $this->memberPermissions->expects(self::never())->method('isAllowed');
         $this->companyRepository->expects(self::never())->method('get');
         $this->attributeWriter->expects(self::never())->method('write');
 
@@ -158,6 +191,7 @@ class SetCompanyCustomAttributeTest extends TestCase
     public function testAnUnknownAttributeCodeIsRejected(): void
     {
         $this->memberRepository->expects(self::never())->method('getList');
+        $this->memberPermissions->expects(self::never())->method('isAllowed');
         $this->companyRepository->expects(self::never())->method('get');
         $this->attributeWriter->expects(self::never())->method('write');
 
