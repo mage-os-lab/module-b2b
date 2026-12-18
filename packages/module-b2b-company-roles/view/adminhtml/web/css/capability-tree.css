@@ -34,6 +34,22 @@
     font-weight: 400;
 }
 
+/*
+ * Render a plain, visible native checkbox. The admin theme's
+ * .admin__control-checkbox hides the box (opacity: 0) and draws its own via a
+ * sibling label structure we don't use here, so we style our own class.
+ */
+.b2b-capability-tree__checkbox {
+    position: static;
+    opacity: 1;
+    width: 1.6rem;
+    height: 1.6rem;
+    margin: 0 0.7rem 0 0;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
 .b2b-capability-tree__group-label strong {
-    margin-left: 0.5rem;
+    margin-left: 0.3rem;
+    vertical-align: middle;
 }

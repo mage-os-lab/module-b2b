@@ -14,7 +14,7 @@
             <!-- ko if: $parent.isGroup(group) -->
             <label class="b2b-capability-tree__group-label">
                 <input type="checkbox"
-                       class="admin__control-checkbox"
+                       class="b2b-capability-tree__checkbox"
                        data-bind="
                            checked: $parent.groupChecked(group),
                            indeterminate: $parent.isGroupPartial(group)"/>
@@ -25,7 +25,7 @@
                 <li class="b2b-capability-tree__leaf">
                     <label>
                         <input type="checkbox"
-                               class="admin__control-checkbox"
+                               class="b2b-capability-tree__checkbox"
                                data-bind="
                                    checked: $parents[1].selected,
                                    checkedValue: capability.value"/>
@@ -38,7 +38,7 @@
             <!-- ko ifnot: $parent.isGroup(group) -->
             <label>
                 <input type="checkbox"
-                       class="admin__control-checkbox"
+                       class="b2b-capability-tree__checkbox"
                        data-bind="
                            checked: $parent.selected,
                            checkedValue: group.value"/>
