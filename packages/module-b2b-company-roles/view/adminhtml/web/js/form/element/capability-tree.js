@@ -7,9 +7,14 @@
  * A grouped, tree-style picker for capability tokens, in the spirit of
  * Magento's ACL resource tree. It extends the multiselect element, so the
  * stored value, validation and submit behaviour are unchanged — only the
- * presentation becomes a collapsible group/checkbox tree. The model is the
- * single source of truth: a click toggles it and the reactive `checked`
- * binding repaints the box, so native toggling is suppressed.
+ * presentation becomes a group/checkbox tree.
+ *
+ * Selection is driven by a dedicated `selected` observableArray so the leaf
+ * checkboxes use Knockout's native array-membership binding (`checked` +
+ * `checkedValue`) — the one pattern that reliably toggles in both directions.
+ * It is kept in lock-step with the element `value` the multiselect submits.
+ * Each group header is a writable computed that reads "all granted?" and
+ * writes "grant/clear the whole group".
  */
 define([
     'underscore',
@@ -32,6 +37,39 @@ define([
         },
 
         /**
+         * @inheritdoc
+         */
+        initObservable: function () {
+            this._super();
+
+            this.selected = ko.observableArray((this.value() || []).slice());
+
+            // Two-way lock-step with the submitted `value`, guarded against the
+            // echo so the two subscriptions do not loop.
+            var syncing = false;
+
+            this.selected.subscribe(function (tokens) {
+                if (syncing) {
+                    return;
+                }
+                syncing = true;
+                this.value(tokens.slice());
+                syncing = false;
+            }, this);
+
+            this.value.subscribe(function (tokens) {
+                if (syncing) {
+                    return;
+                }
+                syncing = true;
+                this.selected((tokens || []).slice());
+                syncing = false;
+            }, this);
+
+            return this;
+        },
+
+        /**
          * A grouped option carries its tokens nested under `value`.
          *
          * @param {Object} option
@@ -50,26 +88,11 @@ define([
         },
 
         /**
-         * Reads the observable value so bindings re-evaluate on every change.
-         *
          * @param {String} token
          * @return {Boolean}
          */
         isSelected: function (token) {
-            return _.contains(this.value() || [], token);
-        },
-
-        /**
-         * @param {String} token
-         */
-        toggle: function (token) {
-            var selected = (this.value() || []).slice();
-
-            this.value(
-                _.contains(selected, token)
-                    ? _.without(selected, token)
-                    : selected.concat(token)
-            );
+            return _.contains(this.selected(), token);
         },
 
         /**
@@ -94,19 +117,34 @@ define([
         },
 
         /**
-         * Grants the whole group, or clears it when already fully granted.
+         * A per-group writable computed for the header checkbox: reads whether
+         * the whole group is granted, writes to grant or clear it. Memoised on
+         * the group node so a render does not recreate it.
          *
          * @param {Object} group
+         * @return {Function} knockout writable computed
          */
-        toggleGroup: function (group) {
-            var tokens = this.groupTokens(group),
-                selected = (this.value() || []).slice();
+        groupChecked: function (group) {
+            var self = this;
 
-            this.value(
-                this.isGroupSelected(group)
-                    ? _.difference(selected, tokens)
-                    : _.union(selected, tokens)
-            );
+            if (!group._checked) {
+                group._checked = ko.computed({
+                    read: function () {
+                        return self.isGroupSelected(group);
+                    },
+                    write: function (checked) {
+                        var tokens = self.groupTokens(group);
+
+                        self.selected(
+                            checked
+                                ? _.union(self.selected(), tokens)
+                                : _.difference(self.selected(), tokens)
+                        );
+                    }
+                });
+            }
+
+            return group._checked;
         }
     });
 });

@@ -16,9 +16,8 @@
                 <input type="checkbox"
                        class="admin__control-checkbox"
                        data-bind="
-                           checked: $parent.isGroupSelected(group),
-                           indeterminate: $parent.isGroupPartial(group),
-                           click: function () { $parent.toggleGroup(group); return false; }"/>
+                           checked: $parent.groupChecked(group),
+                           indeterminate: $parent.isGroupPartial(group)"/>
                 <strong data-bind="text: group.label"></strong>
             </label>
             <ul class="b2b-capability-tree__children">
@@ -28,8 +27,8 @@
                         <input type="checkbox"
                                class="admin__control-checkbox"
                                data-bind="
-                                   checked: $parents[1].isSelected(capability.value),
-                                   click: function () { $parents[1].toggle(capability.value); return false; }"/>
+                                   checked: $parents[1].selected,
+                                   checkedValue: capability.value"/>
                         <span data-bind="text: capability.label"></span>
                     </label>
                 </li>
@@ -41,8 +40,8 @@
                 <input type="checkbox"
                        class="admin__control-checkbox"
                        data-bind="
-                           checked: $parent.isSelected(group.value),
-                           click: function () { $parent.toggle(group.value); return false; }"/>
+                           checked: $parent.selected,
+                           checkedValue: group.value"/>
                 <span data-bind="text: group.label"></span>
             </label>
             <!-- /ko -->
