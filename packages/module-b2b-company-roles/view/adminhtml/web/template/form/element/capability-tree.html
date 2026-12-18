@@ -1,0 +1,51 @@
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<div class="admin__control-group b2b-capability-tree" data-bind="css: {'_error': error}">
+    <!-- ko if: options().length === 0 -->
+    <span class="admin__field-note" data-bind="i18n: 'No capabilities are declared.'"></span>
+    <!-- /ko -->
+    <ul class="b2b-capability-tree__groups">
+        <!-- ko foreach: { data: options, as: 'group' } -->
+        <li class="b2b-capability-tree__group">
+            <!-- ko if: $parent.isGroup(group) -->
+            <label class="b2b-capability-tree__group-label">
+                <input type="checkbox"
+                       class="b2b-capability-tree__checkbox"
+                       data-bind="
+                           checked: $parent.groupChecked(group),
+                           indeterminate: $parent.isGroupPartial(group)"/>
+                <strong data-bind="text: group.label"></strong>
+            </label>
+            <ul class="b2b-capability-tree__children">
+                <!-- ko foreach: { data: group.value, as: 'capability' } -->
+                <li class="b2b-capability-tree__leaf">
+                    <label>
+                        <input type="checkbox"
+                               class="b2b-capability-tree__checkbox"
+                               data-bind="
+                                   checked: $parents[1].selected,
+                                   checkedValue: capability.value"/>
+                        <span data-bind="text: capability.label"></span>
+                    </label>
+                </li>
+                <!-- /ko -->
+            </ul>
+            <!-- /ko -->
+            <!-- ko ifnot: $parent.isGroup(group) -->
+            <label>
+                <input type="checkbox"
+                       class="b2b-capability-tree__checkbox"
+                       data-bind="
+                           checked: $parent.selected,
+                           checkedValue: group.value"/>
+                <span data-bind="text: group.label"></span>
+            </label>
+            <!-- /ko -->
+        </li>
+        <!-- /ko -->
+    </ul>
+</div>
