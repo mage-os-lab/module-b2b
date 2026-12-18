@@ -1,0 +1,49 @@
+# Copyright © Mage-OS. All rights reserved.
+# See LICENSE for license details.
+
+type Query {
+    companyRoles(companyId: Int!): [CompanyRole!]!
+        @resolver(class: "MageOS\\B2BCompanyRolesGraphQl\\Model\\Resolver\\CompanyRoles")
+        @doc(description: "Roles defined for a company. Reachable only by an authenticated member who holds the manage_roles capability for that company; everyone else is rejected.")
+}
+
+type CompanyRole @doc(description: "A company role: a named code that grants a set of capability tokens. Template roles (no company) are managed from the Admin, not here.") {
+    id: Int! @doc(description: "Role entity id.")
+    code: String! @doc(description: "Role code, matched to a member's role_code, e.g. buyer or admin.")
+    name: String! @doc(description: "Human-readable role name.")
+    resources: [String!]! @doc(description: "The capability tokens this role grants.")
+}
+
+type Mutation {
+    createCompanyRole(input: CreateCompanyRoleInput!): CompanyRole
+        @resolver(class: "MageOS\\B2BCompanyRolesGraphQl\\Model\\Resolver\\CreateCompanyRole")
+        @doc(description: "Create a role for a company the authenticated customer administers (requires manage_roles).")
+    updateCompanyRole(input: UpdateCompanyRoleInput!): CompanyRole
+        @resolver(class: "MageOS\\B2BCompanyRolesGraphQl\\Model\\Resolver\\UpdateCompanyRole")
+        @doc(description: "Update a company role the authenticated customer administers (requires manage_roles).")
+    deleteCompanyRole(input: DeleteCompanyRoleInput!): DeleteCompanyRoleOutput
+        @resolver(class: "MageOS\\B2BCompanyRolesGraphQl\\Model\\Resolver\\DeleteCompanyRole")
+        @doc(description: "Delete a company role the authenticated customer administers (requires manage_roles).")
+}
+
+input CreateCompanyRoleInput @doc(description: "Input for createCompanyRole.") {
+    company_id: Int! @doc(description: "The company the role belongs to; the customer must administer it.")
+    code: String! @doc(description: "Role code, unique within the company.")
+    name: String! @doc(description: "Human-readable role name.")
+    resources: [String!] @doc(description: "Capability tokens to grant; each must be a declared capability. Omitted or empty grants none.")
+}
+
+input UpdateCompanyRoleInput @doc(description: "Input for updateCompanyRole. Only the provided fields change.") {
+    id: Int! @doc(description: "The role to update.")
+    code: String @doc(description: "New role code, unique within the company.")
+    name: String @doc(description: "New role name.")
+    resources: [String!] @doc(description: "Replacement set of capability tokens; each must be a declared capability. Omit to leave unchanged, send [] to clear.")
+}
+
+input DeleteCompanyRoleInput @doc(description: "Input for deleteCompanyRole.") {
+    id: Int! @doc(description: "The role to delete.")
+}
+
+type DeleteCompanyRoleOutput @doc(description: "Result of deleteCompanyRole.") {
+    success: Boolean! @doc(description: "True when the role was deleted.")
+}

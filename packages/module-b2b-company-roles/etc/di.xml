@@ -36,6 +36,9 @@
                 <item name="Company" xsi:type="array">
                     <item name="manage_site_details" xsi:type="string" translate="true">Manage site details</item>
                 </item>
+                <item name="Administration" xsi:type="array">
+                    <item name="manage_roles" xsi:type="string" translate="true">Manage roles</item>
+                </item>
             </argument>
         </arguments>
     </type>
