@@ -64,6 +64,25 @@
         </index>
     </table>
 
+    <table name="company_unit" resource="default" engine="innodb" comment="B2B Company Unit (division/site; one undeletable default per company)">
+        <column xsi:type="int" name="unit_id" unsigned="true" nullable="false" identity="true" comment="Unit ID"/>
+        <column xsi:type="int" name="company_id" unsigned="true" nullable="false" comment="Company ID"/>
+        <column xsi:type="varchar" name="name" length="255" nullable="false" comment="Unit name"/>
+        <column xsi:type="smallint" name="is_default" unsigned="true" nullable="false" default="0"
+                comment="1 = the company's single undeletable default unit"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false"
+                default="CURRENT_TIMESTAMP" comment="Created At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="unit_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="COMPANY_UNIT_COMPANY_ID_COMPANY_ENTITY_ID"
+                    table="company_unit" column="company_id"
+                    referenceTable="company" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <index referenceId="COMPANY_UNIT_COMPANY_ID" indexType="btree">
+            <column name="company_id"/>
+        </index>
+    </table>
+
     <table name="company_address" resource="default" engine="innodb" comment="B2B Company Address (owned by company, not customer)">
         <column xsi:type="int" name="address_id" unsigned="true" nullable="false" identity="true" comment="Address ID"/>
         <column xsi:type="int" name="company_id" unsigned="true" nullable="false" comment="Company ID"/>

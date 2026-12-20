@@ -41,6 +41,22 @@
             "COMPANY_MEMBER_COMPANY_ID_CUSTOMER_ID": true
         }
     },
+    "company_unit": {
+        "column": {
+            "unit_id": true,
+            "company_id": true,
+            "name": true,
+            "is_default": true,
+            "created_at": true
+        },
+        "index": {
+            "COMPANY_UNIT_COMPANY_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "COMPANY_UNIT_COMPANY_ID_COMPANY_ENTITY_ID": true
+        }
+    },
     "company_address": {
         "column": {
             "address_id": true,
