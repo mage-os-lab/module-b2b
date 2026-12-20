@@ -50,6 +50,10 @@
                     <item name="status" xsi:type="string">customer_read</item>
                     <item name="job_title" xsi:type="string">customer_read</item>
                 </item>
+                <item name="company_unit" xsi:type="array">
+                    <item name="name" xsi:type="string">customer_read</item>
+                    <item name="is_default" xsi:type="string">customer_read</item>
+                </item>
                 <item name="company_address" xsi:type="array">
                     <item name="type" xsi:type="string">customer_read</item>
                     <item name="street" xsi:type="string">customer_read</item>
