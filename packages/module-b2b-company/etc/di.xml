@@ -88,11 +88,19 @@
             <argument name="resourceModel" xsi:type="string">MageOS\B2BCompany\Model\ResourceModel\CompanyMember</argument>
         </arguments>
     </virtualType>
+    <virtualType name="MageOS\B2BCompany\Model\ResourceModel\CompanyUnit\Grid\Collection"
+                 type="Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">company_unit</argument>
+            <argument name="resourceModel" xsi:type="string">MageOS\B2BCompany\Model\ResourceModel\CompanyUnit</argument>
+        </arguments>
+    </virtualType>
     <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
         <arguments>
             <argument name="collections" xsi:type="array">
                 <item name="b2bcompany_company_listing_data_source" xsi:type="string">MageOS\B2BCompany\Model\ResourceModel\Company\Grid\Collection</item>
                 <item name="b2bcompany_member_listing_data_source" xsi:type="string">MageOS\B2BCompany\Model\ResourceModel\CompanyMember\Grid\Collection</item>
+                <item name="b2bcompany_unit_listing_data_source" xsi:type="string">MageOS\B2BCompany\Model\ResourceModel\CompanyUnit\Grid\Collection</item>
             </argument>
         </arguments>
     </type>
