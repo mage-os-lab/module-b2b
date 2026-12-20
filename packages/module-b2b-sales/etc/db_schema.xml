@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ *
+ * Records which company / unit / member a cart and order are for (issue #8,
+ * Gregor's rule 3). Columns are nullable so the suite can be installed and the
+ * store still sells B2C: a null company is a personal order. No foreign keys to
+ * the company tables — an order is an immutable record and keeps its company
+ * name / terms snapshot even if the company is later removed.
+ */
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+
+    <table name="quote">
+        <column xsi:type="int" name="company_id" unsigned="true" nullable="true"
+                comment="B2B company the cart is for (null = personal shopping)"/>
+        <column xsi:type="int" name="company_unit_id" unsigned="true" nullable="true"
+                comment="B2B company unit the cart is for"/>
+        <column xsi:type="int" name="company_member_id" unsigned="true" nullable="true"
+                comment="B2B member placing the cart"/>
+        <index referenceId="B2B_SALES_QUOTE_COMPANY_ID" indexType="btree">
+            <column name="company_id"/>
+        </index>
+    </table>
+
+    <table name="sales_order">
+        <column xsi:type="int" name="company_id" unsigned="true" nullable="true"
+                comment="B2B company the order was placed for (null = personal)"/>
+        <column xsi:type="int" name="company_unit_id" unsigned="true" nullable="true"
+                comment="B2B company unit the order was placed for"/>
+        <column xsi:type="int" name="company_member_id" unsigned="true" nullable="true"
+                comment="B2B member who placed the order"/>
+        <column xsi:type="varchar" name="company_name" length="255" nullable="true"
+                comment="Company name snapshot at placement"/>
+        <column xsi:type="varchar" name="payment_terms" length="32" nullable="true"
+                comment="Payment terms snapshot at placement, e.g. net_30"/>
+        <index referenceId="B2B_SALES_ORDER_COMPANY_ID" indexType="btree">
+            <column name="company_id"/>
+        </index>
+    </table>
+
+</schema>

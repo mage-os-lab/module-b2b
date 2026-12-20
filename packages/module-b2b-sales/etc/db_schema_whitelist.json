@@ -1,0 +1,24 @@
+{
+    "quote": {
+        "column": {
+            "company_id": true,
+            "company_unit_id": true,
+            "company_member_id": true
+        },
+        "index": {
+            "B2B_SALES_QUOTE_COMPANY_ID": true
+        }
+    },
+    "sales_order": {
+        "column": {
+            "company_id": true,
+            "company_unit_id": true,
+            "company_member_id": true,
+            "company_name": true,
+            "payment_terms": true
+        },
+        "index": {
+            "B2B_SALES_ORDER_COMPANY_ID": true
+        }
+    }
+}
