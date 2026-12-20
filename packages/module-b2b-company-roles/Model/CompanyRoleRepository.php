@@ -36,10 +36,19 @@ class CompanyRoleRepository implements CompanyRoleRepositoryInterface
 
     public function save(CompanyRoleInterface $role): CompanyRoleInterface
     {
+        // The role row and its capability rows (a delete-then-insert in
+        // RolePermissions) must land together. Without one transaction, a
+        // failure between them can leave a saved role whose capabilities were
+        // just cleared. They share the 'default' connection, so a single outer
+        // transaction spans both and rolls the whole save back on any error.
+        $connection = $this->resource->getConnection();
+        $connection->beginTransaction();
         try {
             $this->resource->save($role);
             $this->rolePermissions->save((int) $role->getRoleId(), $role->getResources());
+            $connection->commit();
         } catch (\Exception $exception) {
+            $connection->rollBack();
             throw new CouldNotSaveException(__('Could not save the role: %1', $exception->getMessage()), $exception);
         }
 
