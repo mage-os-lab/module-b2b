@@ -11,7 +11,8 @@
  * missing, so tests that mock them fail with "class does not exist". We register
  * the framework's own unit-test generators as a fallback autoloader — the same
  * mechanism Magento's `dev/tests/unit` suite uses — so those classes are
- * synthesised on demand into a throwaway directory.
+ * synthesised on demand into a throwaway system temp directory (kept out of
+ * the repo so it never clutters the working tree or the IDE's index).
  */
 declare(strict_types=1);
 
@@ -25,7 +26,8 @@ use Magento\Framework\TestFramework\Unit\Autoloader\ProxyGenerator;
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-$generatorIo = new Io(new File(), dirname(__DIR__, 2) . '/var/generated-test');
+$generatedDir = sys_get_temp_dir() . '/mageos-b2b-unit-generated';
+$generatorIo = new Io(new File(), $generatedDir);
 $generatedClassesAutoloader = new GeneratedClassesAutoloader(
     [
         new ExtensionAttributesGenerator(),
