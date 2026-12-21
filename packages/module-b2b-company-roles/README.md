@@ -1,0 +1,35 @@
+# Mage-OS B2B Company Roles
+
+Per-company roles for the Mage-OS B2B suite: a role grants a set of **capability
+tokens**, and a member's role determines what they may do. The module is
+optional — installing it turns the company core's fail-closed
+`DenyAllMemberPermissions` into a real permission resolver.
+
+- `CompanyRoleInterface` + repository. Roles are company-scoped, with reusable
+  **template roles** (null company) the key leaves unconstrained.
+- A `CapabilityRegistry` of declared tokens; a role may only grant declared
+  capabilities (enforced on admin save and over GraphQL).
+- Admin UI (ACL-gated) to manage roles and their capabilities.
+- Overrides `MemberPermissionResolverInterface` so capability checks resolve
+  from the member's role.
+
+## Requirements
+
+Mage-OS / Magento 2 (`magento/framework ^103.0`), PHP 8.3–8.5,
+`mage-os/module-b2b-company`.
+
+## Install
+
+```bash
+composer require mage-os/module-b2b-company-roles
+bin/magento module:enable MageOS_B2BCompanyRoles
+bin/magento setup:upgrade
+```
+
+## Tests
+
+Unit tests live in `Test/Unit`; run them through the store's PHPUnit.
+
+## License
+
+OSL-3.0 / AFL-3.0. Copyright © Mage-OS.

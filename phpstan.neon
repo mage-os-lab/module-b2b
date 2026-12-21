@@ -8,18 +8,3 @@ parameters:
     excludePaths:
         - packages/*/Test/*
         - packages/*/registration.php
-    reportUnmatchedIgnoredErrors: false
-    ignoreErrors:
-        # Magento's entities implement their Api\Data interfaces with
-        # AbstractModel/DataObject, which supply the generic get/set/addData()
-        # magic methods. PHPStan sees only the interface, which does not declare
-        # them; the calls (the standard admin-controller / attribute-storage
-        # idiom) are valid at runtime.
-        - '#Call to an undefined method MageOS\\[^:]+::(get|set|add)Data\(\)#'
-        # The admin result page is Backend\Model\View\Result\Page at runtime,
-        # which defines setActiveMenu().
-        - '#Call to an undefined method Magento\\Framework\\View\\Result\\Page::setActiveMenu\(\)#'
-        # The request is the Http request at runtime, which defines getPostValue().
-        - '#Call to an undefined method Magento\\Framework\\App\\RequestInterface::getPostValue\(\)#'
-        # DataObject magic getter on the store entity.
-        - '#Call to an undefined method Magento\\Store\\Api\\Data\\StoreInterface::getFrontendName\(\)#'

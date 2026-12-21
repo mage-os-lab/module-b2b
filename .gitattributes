@@ -1,0 +1,8 @@
+# Development monorepo — keep git archives lean.
+/.github          export-ignore
+/packages/*/Test  export-ignore
+/packages/*/docs  export-ignore
+/phpunit.xml.dist export-ignore
+/phpstan.neon     export-ignore
+/phpcs.xml        export-ignore
+/.gitattributes   export-ignore
