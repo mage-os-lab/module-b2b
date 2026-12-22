@@ -87,4 +87,17 @@ class CompanyUnitRepository implements CompanyUnitRepositoryInterface
     {
         return $this->delete($this->get($unitId));
     }
+
+    public function deactivate(CompanyUnitInterface $unit): CompanyUnitInterface
+    {
+        // The default unit is a company's guaranteed fallback owner, so it stays
+        // active for as long as the company exists; anything else can be retired.
+        if ($unit->isDefault()) {
+            throw new CouldNotDeleteException(__('The default unit cannot be deactivated.'));
+        }
+
+        $unit->setIsActive(false);
+
+        return $this->save($unit);
+    }
 }

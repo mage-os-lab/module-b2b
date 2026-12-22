@@ -54,6 +54,25 @@ class CompanyUnitRepositoryTest extends TestCase
         self::assertTrue($this->repository->delete($unit));
     }
 
+    public function testItRefusesToDeactivateTheDefaultUnit(): void
+    {
+        $this->resource->expects(self::never())->method('save');
+
+        $this->expectException(CouldNotDeleteException::class);
+
+        $this->repository->deactivate($this->unit(isDefault: true));
+    }
+
+    public function testItDeactivatesANonDefaultUnitBySettingItInactive(): void
+    {
+        $unit = $this->createMock(CompanyUnit::class);
+        $unit->method('isDefault')->willReturn(false);
+        $unit->expects(self::once())->method('setIsActive')->with(false)->willReturnSelf();
+        $this->resource->expects(self::once())->method('save')->with($unit);
+
+        self::assertSame($unit, $this->repository->deactivate($unit));
+    }
+
     /**
      * The concrete model, not the interface: the resource's typed
      * delete(AbstractModel) only accepts an AbstractModel, which the model is.

@@ -59,6 +59,7 @@ class CompanyUnitManagementTest extends TestCase
         $unit->expects(self::once())->method('setName')
             ->with(CompanyUnitManagement::DEFAULT_UNIT_NAME)->willReturnSelf();
         $unit->expects(self::once())->method('setIsDefault')->with(true)->willReturnSelf();
+        $unit->expects(self::once())->method('setIsActive')->with(true)->willReturnSelf();
 
         $this->unitFactory->expects(self::once())->method('create')->willReturn($unit);
         $this->unitRepository->expects(self::once())->method('save')->with($unit)->willReturn($unit);

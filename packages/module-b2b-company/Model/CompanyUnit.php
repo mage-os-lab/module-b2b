@@ -60,6 +60,19 @@ class CompanyUnit extends AbstractExtensibleModel implements CompanyUnitInterfac
         return $this->setData(self::IS_DEFAULT, $isDefault ? 1 : 0);
     }
 
+    public function isActive(): bool
+    {
+        // Unset (a new unit before save) counts as active: the column defaults
+        // to 1 and only an explicit deactivation writes 0.
+        $value = $this->getData(self::IS_ACTIVE);
+        return $value === null ? true : (bool) $value;
+    }
+
+    public function setIsActive(bool $isActive): CompanyUnitInterface
+    {
+        return $this->setData(self::IS_ACTIVE, $isActive ? 1 : 0);
+    }
+
     public function getCreatedAt(): ?string
     {
         $value = $this->getData(self::CREATED_AT);

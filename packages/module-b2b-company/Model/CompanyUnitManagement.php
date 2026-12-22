@@ -43,7 +43,8 @@ class CompanyUnitManagement implements CompanyUnitManagementInterface
         $unit = $this->unitFactory->create();
         $unit->setCompanyId($companyId)
             ->setName(self::DEFAULT_UNIT_NAME)
-            ->setIsDefault(true);
+            ->setIsDefault(true)
+            ->setIsActive(true);
 
         return $this->unitRepository->save($unit);
     }

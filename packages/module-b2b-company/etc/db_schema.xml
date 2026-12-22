@@ -70,6 +70,8 @@
         <column xsi:type="varchar" name="name" length="255" nullable="false" comment="Unit name"/>
         <column xsi:type="smallint" name="is_default" unsigned="true" nullable="false" default="0"
                 comment="1 = the company's single undeletable default unit"/>
+        <column xsi:type="smallint" name="is_active" unsigned="true" nullable="false" default="1"
+                comment="1 active, 0 retired (soft delete). Units are retired, not hard-deleted, like company_member.status disabled; an order keeps its own company snapshot (module-b2b-sales) so history never depends on this row. The default stays active while its company exists."/>
         <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false"
                 default="CURRENT_TIMESTAMP" comment="Created At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">

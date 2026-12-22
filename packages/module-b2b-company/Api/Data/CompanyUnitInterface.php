@@ -30,6 +30,7 @@ interface CompanyUnitInterface extends \Magento\Framework\Api\ExtensibleDataInte
     public const COMPANY_ID = 'company_id';
     public const NAME = 'name';
     public const IS_DEFAULT = 'is_default';
+    public const IS_ACTIVE = 'is_active';
     public const CREATED_AT = 'created_at';
 
     public function getUnitId(): ?int;
@@ -51,6 +52,17 @@ interface CompanyUnitInterface extends \Magento\Framework\Api\ExtensibleDataInte
     public function isDefault(): bool;
 
     public function setIsDefault(bool $isDefault): self;
+
+    /**
+     * Whether the unit is active. Retiring a unit is a soft delete — is_active
+     * becomes 0 so open orders and quotes still resolve it and it can be
+     * restored — never a hard delete; an order keeps its own company snapshot
+     * regardless (module-b2b-sales). The default unit stays active while its
+     * company exists.
+     */
+    public function isActive(): bool;
+
+    public function setIsActive(bool $isActive): self;
 
     public function getCreatedAt(): ?string;
 
