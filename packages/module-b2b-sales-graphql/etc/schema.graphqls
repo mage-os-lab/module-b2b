@@ -1,0 +1,34 @@
+# Copyright © Mage-OS. All rights reserved.
+# See LICENSE for license details.
+
+type Cart {
+    buying_context: BuyingContext
+        @resolver(class: "MageOS\\B2BSalesGraphQl\\Model\\Resolver\\BuyingContext")
+        @doc(description: "Who the cart is buying as — a company, unit and membership, or a personal (B2C) context. Resolved from the cart the query already reached, so it inherits that cart's ownership check.")
+}
+
+type Mutation {
+    setBuyingContext(input: SetBuyingContextInput!): SetBuyingContextOutput
+        @resolver(class: "MageOS\\B2BSalesGraphQl\\Model\\Resolver\\SetBuyingContext")
+        @doc(description: "Switch a cart between buying as a company (with a unit) and buying personally. Repoints the one active cart and reprices it to the company's customer group. The authenticated customer must be an active member of the company; a personal switch (no company_id) clears the context back to a B2C cart.")
+}
+
+input SetBuyingContextInput @doc(description: "Input for setBuyingContext.") {
+    cart_id: String! @doc(description: "Masked id of the cart to repoint.")
+    company_id: Int @doc(description: "Company to buy as; omit or null for a personal (B2C) cart.")
+    company_unit_id: Int @doc(description: "Unit within the company; when omitted the company's default unit is used. Ignored for a personal cart.")
+}
+
+type SetBuyingContextOutput @doc(description: "Result of switching a cart's buying context.") {
+    cart: Cart! @doc(description: "The repriced cart, so prices and totals can be re-read after the switch.")
+    buying_context: BuyingContext! @doc(description: "The context that was applied.")
+}
+
+type BuyingContext @doc(description: "The company / unit / membership a cart is buying as, or a personal context when there is no company.") {
+    is_personal: Boolean! @doc(description: "True when the cart has no company — an ordinary B2C cart.")
+    company_id: Int @doc(description: "Id of the company being bought as, or null when personal.")
+    company_name: String @doc(description: "Name of the company being bought as, when it can still be resolved.")
+    company_unit_id: Int @doc(description: "Id of the unit within the company, or null when personal.")
+    company_unit_name: String @doc(description: "Name of the unit, when it can still be resolved.")
+    company_member_id: Int @doc(description: "Id of the customer's membership used to buy, or null when personal.")
+}
