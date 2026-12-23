@@ -1,5 +1,18 @@
+# Dependencies
 /vendor/
 /composer.lock
+
+# Build / generated artifacts
+/generated/
+/var/
+
+# PHPUnit caches
 /.phpunit.cache/
 /.phpunit.result.cache
+
+# Tooling / secrets
+/auth.json
+
+# IDE / OS
 /.idea/
+.DS_Store

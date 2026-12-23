@@ -36,7 +36,7 @@ jobs:
       # extension-attribute (`*Extension`) types. Magento's unit-test framework
       # only stubs those empty, so the tests that assert extension-attribute
       # methods need a *compiled* install. We therefore reproduce how the suite
-      # is developed: a Mage-OS project with the packages wired in as path
+      # is developed: a Mage-OS project with the five packages wired in as path
       # repositories (same as the store), enabled and di:compiled.
       - name: Create Mage-OS project
         run: |
@@ -55,7 +55,8 @@ jobs:
             mage-os/module-b2b-company:@dev \
             mage-os/module-b2b-company-graphql:@dev \
             mage-os/module-b2b-company-roles:@dev \
-            mage-os/module-b2b-company-roles-graphql:@dev
+            mage-os/module-b2b-company-roles-graphql:@dev \
+            mage-os/module-b2b-sales:@dev
 
       # Enable every module (not just ours) so di:compile generates all the
       # extension-attribute interfaces the tests mock — e.g. the GraphQL query
@@ -76,7 +77,8 @@ jobs:
             vendor/mage-os/module-b2b-company/Test/Unit \
             vendor/mage-os/module-b2b-company-graphql/Test/Unit \
             vendor/mage-os/module-b2b-company-roles/Test/Unit \
-            vendor/mage-os/module-b2b-company-roles-graphql/Test/Unit
+            vendor/mage-os/module-b2b-company-roles-graphql/Test/Unit \
+            vendor/mage-os/module-b2b-sales/Test/Unit
 
   coding-standard:
     name: Coding standard (Magento2)
