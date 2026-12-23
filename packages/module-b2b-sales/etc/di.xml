@@ -20,4 +20,8 @@
         <plugin name="mageos_b2b_sales_expose_cart_company_attributes"
                 type="MageOS\B2BSales\Plugin\ExposeCartCompanyAttributes"/>
     </type>
+    <type name="Magento\Quote\Model\Quote">
+        <plugin name="mageos_b2b_sales_project_company_group_onto_quote"
+                type="MageOS\B2BSales\Plugin\ProjectCompanyGroupOntoQuote"/>
+    </type>
 </config>
