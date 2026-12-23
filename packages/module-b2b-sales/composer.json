@@ -1,0 +1,24 @@
+{
+    "name": "mage-os/module-b2b-sales",
+    "description": "Mage-OS B2B Sales: records which company, unit and member a quote and order are for (Gregor's rule 3), so a company's purchases are attributed and the record is immutable.",
+    "type": "magento2-module",
+    "license": ["OSL-3.0", "AFL-3.0"],
+    "require": {
+        "php": "~8.3.0||~8.4.0||~8.5.0",
+        "mage-os/module-b2b-company": "*",
+        "magento/module-quote": "*",
+        "magento/module-sales": "*",
+        "magento/framework": "^103.0"
+    },
+    "autoload": {
+        "files": ["registration.php"],
+        "psr-4": {
+            "MageOS\\B2BSales\\": ""
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "1.x-dev"
+        }
+    }
+}
