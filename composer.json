@@ -14,7 +14,8 @@
         "b2b-company-graphql": { "type": "path", "url": "packages/module-b2b-company-graphql" },
         "b2b-company-roles": { "type": "path", "url": "packages/module-b2b-company-roles" },
         "b2b-company-roles-graphql": { "type": "path", "url": "packages/module-b2b-company-roles-graphql" },
-        "b2b-sales": { "type": "path", "url": "packages/module-b2b-sales" }
+        "b2b-sales": { "type": "path", "url": "packages/module-b2b-sales" },
+        "b2b-sales-graphql": { "type": "path", "url": "packages/module-b2b-sales-graphql" }
     },
     "require": {
         "php": "~8.3.0||~8.4.0||~8.5.0",
@@ -22,7 +23,8 @@
         "mage-os/module-b2b-company-graphql": "@dev",
         "mage-os/module-b2b-company-roles": "@dev",
         "mage-os/module-b2b-company-roles-graphql": "@dev",
-        "mage-os/module-b2b-sales": "@dev"
+        "mage-os/module-b2b-sales": "@dev",
+        "mage-os/module-b2b-sales-graphql": "@dev"
     },
     "require-dev": {
         "phpunit/phpunit": "^12.5",

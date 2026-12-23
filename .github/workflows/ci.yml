@@ -56,7 +56,8 @@ jobs:
             mage-os/module-b2b-company-graphql:@dev \
             mage-os/module-b2b-company-roles:@dev \
             mage-os/module-b2b-company-roles-graphql:@dev \
-            mage-os/module-b2b-sales:@dev
+            mage-os/module-b2b-sales:@dev \
+            mage-os/module-b2b-sales-graphql:@dev
 
       # Enable every module (not just ours) so di:compile generates all the
       # extension-attribute interfaces the tests mock — e.g. the GraphQL query
@@ -78,7 +79,8 @@ jobs:
             vendor/mage-os/module-b2b-company-graphql/Test/Unit \
             vendor/mage-os/module-b2b-company-roles/Test/Unit \
             vendor/mage-os/module-b2b-company-roles-graphql/Test/Unit \
-            vendor/mage-os/module-b2b-sales/Test/Unit
+            vendor/mage-os/module-b2b-sales/Test/Unit \
+            vendor/mage-os/module-b2b-sales-graphql/Test/Unit
 
   coding-standard:
     name: Coding standard (Magento2)
