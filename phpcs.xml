@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<ruleset name="MageOS B2B">
+    <description>Magento Coding Standard for the Mage-OS B2B suite.</description>
+
+    <!-- Lint the packages' PHP, templates, layout/UI XML and GraphQL schemas. -->
+    <file>packages</file>
+    <arg name="extensions" value="php,phtml,graphqls,xml"/>
+    <arg value="np"/>
+
+    <!-- Warnings (doc blocks, line length, …) are advisory: the build fails on
+         errors only. Run `composer cs` locally to see the warnings too. -->
+    <config name="ignore_warnings_on_exit" value="1"/>
+
+    <rule ref="Magento2"/>
+
+    <!--
+        InviteTokenSigner is intentionally `final`: it is a security primitive
+        (the HMAC invite-token signer) that must not be extended or plugin-
+        wrapped. We keep it final and waive Magento's no-final rule for this one
+        class, rather than widen it for extensibility it should not have.
+    -->
+    <rule ref="Magento2.PHP.FinalImplementation.FoundFinal">
+        <exclude-pattern>*/Model/Invite/InviteTokenSigner.php</exclude-pattern>
+    </rule>
+</ruleset>

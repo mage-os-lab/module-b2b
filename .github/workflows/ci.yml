@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  unit-tests:
+    name: Unit tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    steps:
+      - name: Checkout the suite
+        uses: actions/checkout@v4
+        with:
+          path: module-b2b
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-mageos-${{ matrix.php }}
+          restore-keys: composer-mageos-
+
+      # The unit tests mock Magento's generated classes — factories and the
+      # extension-attribute (`*Extension`) types. Magento's unit-test framework
+      # only stubs those empty, so the tests that assert extension-attribute
+      # methods need a *compiled* install. We therefore reproduce how the suite
+      # is developed: a Mage-OS project with the packages wired in as path
+      # repositories (same as the store), enabled and di:compiled.
+      - name: Create Mage-OS project
+        run: |
+          composer create-project --no-install --no-interaction \
+            --repository-url=https://repo.mage-os.org/ \
+            mage-os/project-community-edition magento
+
+      - name: Wire the B2B packages and install
+        working-directory: magento
+        run: |
+          composer config minimum-stability dev
+          composer config prefer-stable true
+          composer config repositories.mageos composer https://repo.mage-os.org/
+          composer config repositories.b2b path "../module-b2b/packages/*"
+          composer require --no-interaction --ignore-platform-reqs \
+            mage-os/module-b2b-company:@dev \
+            mage-os/module-b2b-company-graphql:@dev \
+            mage-os/module-b2b-company-roles:@dev \
+            mage-os/module-b2b-company-roles-graphql:@dev
+
+      # Enable every module (not just ours) so di:compile generates all the
+      # extension-attribute interfaces the tests mock — e.g. the GraphQL query
+      # context's. di:compile needs plenty of memory with the full module set.
+      - name: Enable modules and compile
+        working-directory: magento
+        run: |
+          php bin/magento module:enable --all
+          php -d memory_limit=-1 bin/magento setup:di:compile
+
+      # Plain Composer bootstrap: the project autoloads generated/code/, so the
+      # real compiled factories/extension interfaces are used (NOT the empty
+      # stubs Magento's dev/tests/unit bootstrap would synthesise).
+      - name: Run unit tests
+        working-directory: magento
+        run: |
+          php -d memory_limit=-1 vendor/bin/phpunit --bootstrap vendor/autoload.php \
+            vendor/mage-os/module-b2b-company/Test/Unit \
+            vendor/mage-os/module-b2b-company-graphql/Test/Unit \
+            vendor/mage-os/module-b2b-company-roles/Test/Unit \
+            vendor/mage-os/module-b2b-company-roles-graphql/Test/Unit
+
+  coding-standard:
+    name: Coding standard (Magento2)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+      # PHPCS is static — it needs only the coding standard, not a Magento
+      # install — so the fast root install is enough.
+      - name: Install tooling
+        run: composer install --no-interaction --no-progress --ignore-platform-reqs
+      - name: Run phpcs
+        run: composer cs
+
+  static-analysis:
+    name: Static analysis (PHPStan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+      - name: Install tooling
+        run: composer install --no-interaction --no-progress --ignore-platform-reqs
+      - name: Run phpstan
+        run: composer stan
