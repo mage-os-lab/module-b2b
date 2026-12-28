@@ -7,12 +7,14 @@ declare(strict_types=1);
 
 namespace MageOS\B2BSales\Model;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Api\Data\CartInterface;
 use Magento\Quote\Model\Quote;
+use Magento\Quote\Model\QuoteFactory;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyUnitManagementInterface;
@@ -41,8 +43,26 @@ class BuyingContextManagement implements BuyingContextManagementInterface
         private readonly CompanyUnitRepositoryInterface $unitRepository,
         private readonly CompanyUnitManagementInterface $unitManagement,
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
-        private readonly BuyingContextInterfaceFactory $contextFactory
+        private readonly BuyingContextInterfaceFactory $contextFactory,
+        private readonly QuoteFactory $quoteFactory,
+        private readonly CustomerRepositoryInterface $customerRepository
     ) {
+    }
+
+    public function getCartForContext(
+        int $customerId,
+        int $storeId,
+        ?int $companyId,
+        ?int $companyUnitId = null
+    ): CartInterface {
+        $cart = $this->findActiveCart($customerId, $storeId, $companyId)
+            ?? $this->createCart($customerId, $storeId);
+
+        // setContext validates the selection, stamps the columns, reprices and
+        // saves — the same code path a later switch of this cart would take.
+        $this->setContext($cart, $companyId, $companyUnitId);
+
+        return $cart;
     }
 
     public function setContext(
@@ -157,6 +177,41 @@ class BuyingContextManagement implements BuyingContextManagementInterface
         }
 
         return (int) $unit->getUnitId();
+    }
+
+    /**
+     * The customer's active cart for an option, or null if they have none yet.
+     * The option is the company (null = personal), so a customer keeps one
+     * active quote per company plus a personal one, distinguished by company_id.
+     */
+    private function findActiveCart(int $customerId, int $storeId, ?int $companyId): ?CartInterface
+    {
+        $this->searchCriteriaBuilder
+            ->addFilter('customer_id', $customerId)
+            ->addFilter('store_id', $storeId)
+            ->addFilter('is_active', 1);
+
+        if ($companyId === null) {
+            $this->searchCriteriaBuilder->addFilter('company_id', true, 'null');
+        } else {
+            $this->searchCriteriaBuilder->addFilter('company_id', $companyId);
+        }
+
+        $items = $this->cartRepository->getList($this->searchCriteriaBuilder->create())->getItems();
+        $cart = reset($items);
+
+        return $cart instanceof CartInterface ? $cart : null;
+    }
+
+    private function createCart(int $customerId, int $storeId): Quote
+    {
+        $quote = $this->quoteFactory->create();
+        $quote->setStoreId($storeId);
+        $quote->setCustomer($this->customerRepository->getById($customerId));
+        $quote->setCustomerIsGuest(false);
+        $quote->setData('is_active', 1);
+
+        return $quote;
     }
 
     private function asQuote(CartInterface $cart): Quote

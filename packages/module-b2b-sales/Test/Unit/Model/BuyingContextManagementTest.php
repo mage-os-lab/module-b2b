@@ -7,13 +7,16 @@ declare(strict_types=1);
 
 namespace MageOS\B2BSales\Test\Unit\Model;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\Api\SearchCriteria;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\Api\SearchResultsInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Quote\Api\CartRepositoryInterface;
+use Magento\Quote\Api\Data\CartSearchResultsInterface;
 use Magento\Quote\Model\Quote;
+use Magento\Quote\Model\QuoteFactory;
 use Magento\Store\Model\Store;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
@@ -36,6 +39,8 @@ class BuyingContextManagementTest extends TestCase
     private CompanyMemberRepositoryInterface&Stub $memberRepository;
     private CompanyUnitRepositoryInterface&Stub $unitRepository;
     private CompanyUnitManagementInterface&Stub $unitManagement;
+    private QuoteFactory&Stub $quoteFactory;
+    private CustomerRepositoryInterface&Stub $customerRepository;
     private BuyingContextManagement $subject;
 
     protected function setUp(): void
@@ -45,6 +50,8 @@ class BuyingContextManagementTest extends TestCase
         $this->memberRepository = $this->createStub(CompanyMemberRepositoryInterface::class);
         $this->unitRepository = $this->createStub(CompanyUnitRepositoryInterface::class);
         $this->unitManagement = $this->createStub(CompanyUnitManagementInterface::class);
+        $this->quoteFactory = $this->createStub(QuoteFactory::class);
+        $this->customerRepository = $this->createStub(CustomerRepositoryInterface::class);
 
         $searchCriteriaBuilder = $this->createStub(SearchCriteriaBuilder::class);
         $searchCriteriaBuilder->method('addFilter')->willReturnSelf();
@@ -62,8 +69,60 @@ class BuyingContextManagementTest extends TestCase
             $this->unitRepository,
             $this->unitManagement,
             $searchCriteriaBuilder,
-            $contextFactory
+            $contextFactory,
+            $this->quoteFactory,
+            $this->customerRepository
         );
+    }
+
+    public function testGetCartForContextReturnsTheExistingOptionCartStamped(): void
+    {
+        $data = [];
+        $existing = $this->cart($data, customerId: 7);
+        $this->cartRepository->method('getList')->willReturn($this->cartList($existing));
+        $this->companyRepository->method('get')->willReturn($this->company());
+        $this->memberRepository->method('getList')->willReturn($this->membersFound($this->member(10)));
+        $this->unitManagement->method('getDefaultUnit')->willReturn($this->unit(unitId: 2, companyId: 5));
+        // No creation when an option cart already exists.
+        $this->quoteFactory->method('create')->willThrowException(new \RuntimeException('should not create'));
+
+        $cart = $this->subject->getCartForContext(7, 1, 5);
+
+        self::assertSame($existing, $cart);
+        self::assertSame(5, $data['company_id']);
+        self::assertSame(2, $data['company_unit_id']);
+        self::assertSame(10, $data['company_member_id']);
+    }
+
+    public function testGetCartForContextCreatesAndStampsACartWhenNoneExists(): void
+    {
+        $data = [];
+        $created = $this->cart($data, customerId: 7);
+        $this->cartRepository->method('getList')->willReturn($this->cartList(null));
+        $this->quoteFactory->method('create')->willReturn($created);
+        $this->customerRepository->method('getById')->willReturn($this->createStub(CustomerInterface::class));
+        $this->companyRepository->method('get')->willReturn($this->company());
+        $this->memberRepository->method('getList')->willReturn($this->membersFound($this->member(10)));
+        $this->unitManagement->method('getDefaultUnit')->willReturn($this->unit(unitId: 2, companyId: 5));
+
+        $cart = $this->subject->getCartForContext(7, 1, 5);
+
+        self::assertSame($created, $cart);
+        self::assertSame(1, $data['is_active'], 'the created cart is active');
+        self::assertSame(5, $data['company_id']);
+        self::assertSame(2, $data['company_unit_id']);
+    }
+
+    public function testGetCartForContextResolvesThePersonalCart(): void
+    {
+        $data = ['company_id' => 5];
+        $existing = $this->cart($data, customerId: 7);
+        $this->cartRepository->method('getList')->willReturn($this->cartList($existing));
+
+        $cart = $this->subject->getCartForContext(7, 1, null);
+
+        self::assertSame($existing, $cart);
+        self::assertNull($data['company_id'], 'personal option clears the company columns');
     }
 
     public function testItSetsAPersonalContextClearingTheColumns(): void
@@ -262,6 +321,14 @@ class BuyingContextManagementTest extends TestCase
     {
         $result = $this->createStub(SearchResultsInterface::class);
         $result->method('getItems')->willReturn($members);
+
+        return $result;
+    }
+
+    private function cartList(?Quote $cart): CartSearchResultsInterface&Stub
+    {
+        $result = $this->createStub(CartSearchResultsInterface::class);
+        $result->method('getItems')->willReturn($cart === null ? [] : [$cart]);
 
         return $result;
     }
