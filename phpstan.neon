@@ -23,3 +23,7 @@ parameters:
         - '#Call to an undefined method Magento\\Framework\\App\\RequestInterface::getPostValue\(\)#'
         # DataObject magic getter on the store entity.
         - '#Call to an undefined method Magento\\Store\\Api\\Data\\StoreInterface::getFrontendName\(\)#'
+        # UI-grid DataProviders scope their results via the concrete reporting
+        # SearchResult (an AbstractDb collection with addFieldToFilter); the
+        # parent's declared SearchResultInterface return does not expose it.
+        - '#Call to an undefined method Magento\\Framework\\Api\\Search\\SearchResultInterface::addFieldToFilter\(\)#'

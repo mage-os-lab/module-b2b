@@ -120,4 +120,35 @@
             </formElements>
         </field>
     </fieldset>
+    <fieldset name="units" sortOrder="70">
+        <settings>
+            <label translate="true">Units</label>
+            <collapsible>true</collapsible>
+            <opened>false</opened>
+            <additionalClasses>
+                <class name="b2bcompany-units-fieldset">true</class>
+            </additionalClasses>
+        </settings>
+        <!--
+            Read-only for now: a company has one undeletable default unit, created
+            with it. Extra units (sub-units, per-unit addresses/terms) have no
+            feature behind them yet, so there is deliberately no create/edit/delete
+            here — it would let an admin make units nothing consumes. The grid
+            fills as a later CompanyStructure module adds units.
+        -->
+        <insertListing name="b2bcompany_unit_listing">
+            <settings>
+                <autoRender>true</autoRender>
+                <dataScope>b2bcompany_unit_listing</dataScope>
+                <ns>b2bcompany_unit_listing</ns>
+                <externalProvider>${ $.ns }.b2bcompany_unit_listing_data_source</externalProvider>
+                <exports>
+                    <link name="company_id">${ $.externalProvider }:params.company_id</link>
+                </exports>
+                <imports>
+                    <link name="company_id">${ $.provider }:data.entity_id</link>
+                </imports>
+            </settings>
+        </insertListing>
+    </fieldset>
 </form>
