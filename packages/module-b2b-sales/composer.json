@@ -8,6 +8,7 @@
         "mage-os/module-b2b-company": "*",
         "magento/module-quote": "*",
         "magento/module-sales": "*",
+        "magento/module-payment": "*",
         "magento/framework": "^103.0"
     },
     "autoload": {

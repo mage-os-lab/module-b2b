@@ -16,4 +16,12 @@
         <observer name="mageos_b2b_sales_copy_company_context_to_order"
                   instance="MageOS\B2BSales\Observer\CopyCompanyContextToOrder"/>
     </event>
+    <!--
+        Restrict a company cart's checkout to the company's permitted payment
+        methods (empty allow-list = unrestricted; personal carts untouched).
+    -->
+    <event name="payment_method_is_active">
+        <observer name="mageos_b2b_sales_restrict_company_payment_methods"
+                  instance="MageOS\B2BSales\Observer\RestrictCompanyPaymentMethods"/>
+    </event>
 </config>
