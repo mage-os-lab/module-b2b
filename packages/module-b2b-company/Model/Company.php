@@ -62,17 +62,6 @@ class Company extends AbstractExtensibleModel implements CompanyInterface
         return $this->setData(self::WEBSITE_ID, $websiteId);
     }
 
-    public function getCustomerGroupId(): ?int
-    {
-        $value = $this->getData(self::CUSTOMER_GROUP_ID);
-        return $value === null ? null : (int) $value;
-    }
-
-    public function setCustomerGroupId(?int $customerGroupId): CompanyInterface
-    {
-        return $this->setData(self::CUSTOMER_GROUP_ID, $customerGroupId);
-    }
-
     public function getMainMemberId(): ?int
     {
         $value = $this->getData(self::MAIN_MEMBER_ID);

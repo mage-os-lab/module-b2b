@@ -104,21 +104,6 @@
                 </select>
             </formElements>
         </field>
-        <field name="customer_group_id" formElement="select" sortOrder="60">
-            <settings>
-                <dataType>number</dataType>
-                <label translate="true">Customer Group</label>
-                <notice translate="true">Shared PRICE group only (coupling under discussion, see issue #8 / ADR).</notice>
-            </settings>
-            <formElements>
-                <select>
-                    <settings>
-                        <options class="MageOS\B2BCompany\Model\Source\CustomerGroup"/>
-                        <caption translate="true">-- None --</caption>
-                    </settings>
-                </select>
-            </formElements>
-        </field>
     </fieldset>
     <fieldset name="units" sortOrder="70">
         <settings>

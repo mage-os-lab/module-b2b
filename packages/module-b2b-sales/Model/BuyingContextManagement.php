@@ -31,7 +31,6 @@ class BuyingContextManagement implements BuyingContextManagementInterface
     private const COMPANY_ID = 'company_id';
     private const COMPANY_UNIT_ID = 'company_unit_id';
     private const COMPANY_MEMBER_ID = 'company_member_id';
-    private const CUSTOMER_GROUP_ID = 'customer_group_id';
 
     public function __construct(
         private readonly CartRepositoryInterface $cartRepository,
@@ -57,9 +56,11 @@ class BuyingContextManagement implements BuyingContextManagementInterface
             $this->applyCompany($quote, $companyId, $companyUnitId);
         }
 
-        // Non-empty switch = confirmed reprice: the group may have changed.
-        // (setData('totals_collected_flag', …) is what setTotalsCollectedFlag()
-        // does; using it keeps the call off Quote's magic methods.)
+        // Repoint the cart and recollect totals. Prices follow the member's own
+        // customer group today (B2B no longer touches the group — Gregor rule 2);
+        // company pricing arrives later via PriceList. (setData('totals_collected_flag', …)
+        // is what setTotalsCollectedFlag() does; using it keeps the call off
+        // Quote's magic methods.)
         $quote->setData('totals_collected_flag', false);
         $quote->collectTotals();
         $this->cartRepository->save($quote);
@@ -83,12 +84,6 @@ class BuyingContextManagement implements BuyingContextManagementInterface
         $quote->setData(self::COMPANY_ID, null);
         $quote->setData(self::COMPANY_UNIT_ID, null);
         $quote->setData(self::COMPANY_MEMBER_ID, null);
-
-        // Revert to the customer's own price group. A guest cart keeps its own.
-        $customer = $quote->getCustomer();
-        if ($customer instanceof CustomerInterface && $customer->getId() !== null) {
-            $quote->setData(self::CUSTOMER_GROUP_ID, (int) $customer->getGroupId());
-        }
     }
 
     private function applyCompany(Quote $quote, int $companyId, ?int $companyUnitId): void
@@ -100,21 +95,17 @@ class BuyingContextManagement implements BuyingContextManagementInterface
         }
         $customerId = (int) $customerId;
 
-        $company = $this->companyRepository->get($companyId);
+        // Confirm the company exists; the active-membership check below is what
+        // authorizes buying as it. (Company status and website checks arrive
+        // with the selection work.) B2B does not touch the cart's customer group
+        // — pricing follows the member's own group until PriceList ships.
+        $this->companyRepository->get($companyId);
         $member = $this->activeMembership($customerId, $companyId);
         $unitId = $this->resolveUnitId($companyId, $companyUnitId);
 
         $quote->setData(self::COMPANY_ID, $companyId);
         $quote->setData(self::COMPANY_UNIT_ID, $unitId);
         $quote->setData(self::COMPANY_MEMBER_ID, (int) $member->getMemberId());
-
-        // The only pricing lever in this slice: the cart adopts the company's
-        // price group, so native group / tier prices apply. (Keeping the group
-        // across cart reloads is the projection plugin in the next slice.)
-        $groupId = $company->getCustomerGroupId();
-        if ($groupId !== null) {
-            $quote->setData(self::CUSTOMER_GROUP_ID, $groupId);
-        }
     }
 
     private function activeMembership(int $customerId, int $companyId): CompanyMemberInterface
