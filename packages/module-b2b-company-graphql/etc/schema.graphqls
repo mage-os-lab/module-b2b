@@ -20,6 +20,15 @@ type Company @doc(description: "A B2B company the authenticated customer belongs
     custom_attributes: [CompanyCustomAttribute!]!
         @resolver(class: "MageOS\\B2BCompanyGraphQl\\Model\\Resolver\\CompanyCustomAttributes")
         @doc(description: "Custom (extension-attribute) fields, filtered by visibility tier: only customer-readable attributes appear, never admin-only ones.")
+    units: [CompanyUnit!]!
+        @resolver(class: "MageOS\\B2BCompanyGraphQl\\Model\\Resolver\\CompanyUnits")
+        @doc(description: "Units of the company. Every company has at least one — the undeletable default. Hierarchy (sub-units) is a later CompanyStructure concern and not exposed here yet.")
+}
+
+type CompanyUnit @doc(description: "A unit within a company: the attach point an order is placed for and (later) that addresses and terms belong to. A unit may be a physical site, a division or a team. Every company has an undeletable default unit.") {
+    id: Int! @doc(description: "Unit id.")
+    name: String! @doc(description: "Unit name.")
+    is_default: Boolean! @doc(description: "True for the company's single default unit, which owns anything not assigned to a more specific unit.")
 }
 
 type CompanyCustomAttribute @doc(description: "A custom field on the company, exposed as a code/value pair.") {
