@@ -17,7 +17,9 @@ use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyUnitManagementInterface;
 use MageOS\B2BCompany\Api\CompanyUnitRepositoryInterface;
+use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
+use MageOS\B2BCompany\Model\CompanyStatus;
 use MageOS\B2BCompany\Model\MemberStatus;
 use MageOS\B2BSales\Api\BuyingContextManagementInterface;
 use MageOS\B2BSales\Api\Data\BuyingContextInterface;
@@ -95,11 +97,11 @@ class BuyingContextManagement implements BuyingContextManagementInterface
         }
         $customerId = (int) $customerId;
 
-        // Confirm the company exists; the active-membership check below is what
-        // authorizes buying as it. (Company status and website checks arrive
-        // with the selection work.) B2B does not touch the cart's customer group
-        // — pricing follows the member's own group until PriceList ships.
-        $this->companyRepository->get($companyId);
+        // The selection is valid only for an approved company, on that company's
+        // website, and for an active member of it. (B2B does not touch the cart's
+        // customer group — pricing follows the member's own group until PriceList.)
+        $company = $this->companyRepository->get($companyId);
+        $this->assertBuyable($company, $quote);
         $member = $this->activeMembership($customerId, $companyId);
         $unitId = $this->resolveUnitId($companyId, $companyUnitId);
 
@@ -124,6 +126,20 @@ class BuyingContextManagement implements BuyingContextManagementInterface
         return $member;
     }
 
+    private function assertBuyable(CompanyInterface $company, Quote $quote): void
+    {
+        if ($company->getStatus() !== CompanyStatus::APPROVED) {
+            throw new LocalizedException(__('This company is not approved to place orders.'));
+        }
+
+        // A company sells on one website; a selection is valid only there. The
+        // website is optional on the company for now, so skip the check until set.
+        $companyWebsiteId = $company->getWebsiteId();
+        if ($companyWebsiteId !== null && (int) $quote->getStore()->getWebsiteId() !== $companyWebsiteId) {
+            throw new LocalizedException(__('This company cannot buy on this website.'));
+        }
+    }
+
     private function resolveUnitId(int $companyId, ?int $companyUnitId): int
     {
         if ($companyUnitId === null) {
@@ -135,6 +151,9 @@ class BuyingContextManagement implements BuyingContextManagementInterface
             throw new LocalizedException(
                 __('Unit %1 does not belong to this company.', $companyUnitId)
             );
+        }
+        if (!$unit->isActive()) {
+            throw new LocalizedException(__('Unit %1 is closed.', $companyUnitId));
         }
 
         return (int) $unit->getUnitId();
