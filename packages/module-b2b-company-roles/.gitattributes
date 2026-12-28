@@ -1,0 +1,4 @@
+# Ship runtime code only in the published package.
+/Test            export-ignore
+/docs            export-ignore
+/.gitattributes  export-ignore
