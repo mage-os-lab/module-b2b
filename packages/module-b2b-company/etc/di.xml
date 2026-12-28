@@ -14,9 +14,18 @@
     <preference for="MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface" type="MageOS\B2BCompany\Model\CompanyMemberRepository"/>
     <preference for="MageOS\B2BCompany\Api\CompanyAddressRepositoryInterface" type="MageOS\B2BCompany\Model\CompanyAddressRepository"/>
     <preference for="MageOS\B2BCompany\Api\CompanyMemberManagementInterface" type="MageOS\B2BCompany\Model\CompanyMemberManagement"/>
+    <preference for="MageOS\B2BCompany\Api\Data\CompanyUnitInterface" type="MageOS\B2BCompany\Model\CompanyUnit"/>
+    <preference for="MageOS\B2BCompany\Api\CompanyUnitRepositoryInterface" type="MageOS\B2BCompany\Model\CompanyUnitRepository"/>
+    <preference for="MageOS\B2BCompany\Api\CompanyUnitManagementInterface" type="MageOS\B2BCompany\Model\CompanyUnitManagement"/>
     <preference for="MageOS\B2BCompany\Api\FieldVisibilityInterface" type="MageOS\B2BCompany\Model\FieldVisibility"/>
     <!-- Fail-closed default; an optional roles module overrides this with a real resolver. -->
     <preference for="MageOS\B2BCompany\Api\MemberPermissionResolverInterface" type="MageOS\B2BCompany\Model\DenyAllMemberPermissions"/>
+
+    <!-- Every company gets its undeletable default unit the moment it is saved. -->
+    <type name="MageOS\B2BCompany\Api\CompanyRepositoryInterface">
+        <plugin name="mageos_b2b_company_create_default_unit"
+                type="MageOS\B2BCompany\Plugin\CreateDefaultUnitOnCompanySave"/>
+    </type>
 
     <!--
         Field visibility tiers (issue #8). Keys are logical API field names, not
