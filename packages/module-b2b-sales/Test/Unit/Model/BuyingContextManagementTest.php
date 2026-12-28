@@ -14,6 +14,7 @@ use Magento\Framework\Api\SearchResultsInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Model\Quote;
+use Magento\Store\Model\Store;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyUnitManagementInterface;
@@ -21,6 +22,7 @@ use MageOS\B2BCompany\Api\CompanyUnitRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
 use MageOS\B2BCompany\Api\Data\CompanyUnitInterface;
+use MageOS\B2BCompany\Model\CompanyStatus;
 use MageOS\B2BSales\Api\Data\BuyingContextInterfaceFactory;
 use MageOS\B2BSales\Model\BuyingContext;
 use MageOS\B2BSales\Model\BuyingContextManagement;
@@ -125,6 +127,41 @@ class BuyingContextManagementTest extends TestCase
         $this->subject->setContext($quote, 5, 7);
     }
 
+    public function testItRejectsAClosedUnit(): void
+    {
+        $data = [];
+        $quote = $this->cart($data, customerId: 7);
+        $this->companyRepository->method('get')->willReturn($this->company());
+        $this->memberRepository->method('getList')->willReturn($this->membersFound($this->member(10)));
+        $this->unitRepository->method('get')->willReturn($this->unit(unitId: 7, companyId: 5, active: false));
+
+        $this->expectException(LocalizedException::class);
+
+        $this->subject->setContext($quote, 5, 7);
+    }
+
+    public function testItRejectsAnUnapprovedCompany(): void
+    {
+        $data = [];
+        $quote = $this->cart($data, customerId: 7);
+        $this->companyRepository->method('get')->willReturn($this->company(status: CompanyStatus::PENDING));
+
+        $this->expectException(LocalizedException::class);
+
+        $this->subject->setContext($quote, 5);
+    }
+
+    public function testItRejectsBuyingOnTheWrongWebsite(): void
+    {
+        $data = [];
+        $quote = $this->cart($data, customerId: 7, websiteId: 1);
+        $this->companyRepository->method('get')->willReturn($this->company(websiteId: 2));
+
+        $this->expectException(LocalizedException::class);
+
+        $this->subject->setContext($quote, 5);
+    }
+
     public function testItRejectsACustomerWhoIsNotAnActiveMember(): void
     {
         $data = [];
@@ -168,7 +205,7 @@ class BuyingContextManagementTest extends TestCase
      * @param array<string, mixed> $bag
      * @return Quote&Stub
      */
-    private function cart(array &$bag, ?int $customerId): Quote&Stub
+    private function cart(array &$bag, ?int $customerId, int $websiteId = 1): Quote&Stub
     {
         $quote = $this->createStub(Quote::class);
         $quote->method('getData')->willReturnCallback(
@@ -187,12 +224,20 @@ class BuyingContextManagementTest extends TestCase
         $customer->method('getId')->willReturn($customerId);
         $quote->method('getCustomer')->willReturn($customer);
 
+        $store = $this->createStub(Store::class);
+        $store->method('getWebsiteId')->willReturn($websiteId);
+        $quote->method('getStore')->willReturn($store);
+
         return $quote;
     }
 
-    private function company(): CompanyInterface&Stub
+    private function company(int $status = CompanyStatus::APPROVED, ?int $websiteId = null): CompanyInterface&Stub
     {
-        return $this->createStub(CompanyInterface::class);
+        $company = $this->createStub(CompanyInterface::class);
+        $company->method('getStatus')->willReturn($status);
+        $company->method('getWebsiteId')->willReturn($websiteId);
+
+        return $company;
     }
 
     private function member(int $memberId): CompanyMemberInterface&Stub
@@ -203,11 +248,12 @@ class BuyingContextManagementTest extends TestCase
         return $member;
     }
 
-    private function unit(int $unitId, int $companyId): CompanyUnitInterface&Stub
+    private function unit(int $unitId, int $companyId, bool $active = true): CompanyUnitInterface&Stub
     {
         $unit = $this->createStub(CompanyUnitInterface::class);
         $unit->method('getUnitId')->willReturn($unitId);
         $unit->method('getCompanyId')->willReturn($companyId);
+        $unit->method('isActive')->willReturn($active);
 
         return $unit;
     }
