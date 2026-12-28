@@ -18,8 +18,6 @@
                 comment="1 pending, 2 approved, 3 rejected, 4 blocked"/>
         <column xsi:type="smallint" name="website_id" unsigned="true" nullable="true"
                 comment="Website the company sells on (FK to store_website - TODO add after type check)"/>
-        <column xsi:type="int" name="customer_group_id" unsigned="true" nullable="true"
-                comment="Shared PRICE group only, never membership. OPEN: coupling under discussion, see issue #8 / ADR"/>
         <column xsi:type="int" name="main_member_id" unsigned="true" nullable="true" comment="Main contact (company_member.member_id)"/>
         <column xsi:type="varchar" name="payment_terms" length="32" nullable="true" comment="Payment terms code, e.g. net_30"/>
         <column xsi:type="varchar" name="email" length="255" nullable="true" comment="Company email"/>
@@ -33,9 +31,6 @@
         </index>
         <index referenceId="COMPANY_WEBSITE_ID" indexType="btree">
             <column name="website_id"/>
-        </index>
-        <index referenceId="COMPANY_CUSTOMER_GROUP_ID" indexType="btree">
-            <column name="customer_group_id"/>
         </index>
     </table>
 

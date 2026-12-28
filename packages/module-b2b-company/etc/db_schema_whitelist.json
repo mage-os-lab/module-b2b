@@ -5,7 +5,6 @@
             "name": true,
             "status": true,
             "website_id": true,
-            "customer_group_id": true,
             "main_member_id": true,
             "payment_terms": true,
             "email": true,
@@ -14,8 +13,7 @@
         },
         "index": {
             "COMPANY_STATUS": true,
-            "COMPANY_WEBSITE_ID": true,
-            "COMPANY_CUSTOMER_GROUP_ID": true
+            "COMPANY_WEBSITE_ID": true
         },
         "constraint": {
             "PRIMARY": true

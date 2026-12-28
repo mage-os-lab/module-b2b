@@ -82,7 +82,7 @@ class Save extends Action implements HttpPostActionInterface
             unset($data['entity_id']);
         }
 
-        foreach ([CompanyInterface::WEBSITE_ID, CompanyInterface::CUSTOMER_GROUP_ID, CompanyInterface::MAIN_MEMBER_ID] as $nullableInt) {
+        foreach ([CompanyInterface::WEBSITE_ID, CompanyInterface::MAIN_MEMBER_ID] as $nullableInt) {
             if (isset($data[$nullableInt]) && $data[$nullableInt] === '') {
                 $data[$nullableInt] = null;
             }

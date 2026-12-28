@@ -23,7 +23,6 @@ interface CompanyInterface extends \Magento\Framework\Api\ExtensibleDataInterfac
     public const NAME = 'name';
     public const STATUS = 'status';
     public const WEBSITE_ID = 'website_id';
-    public const CUSTOMER_GROUP_ID = 'customer_group_id';
     public const MAIN_MEMBER_ID = 'main_member_id';
     public const PAYMENT_TERMS = 'payment_terms';
     public const EMAIL = 'email';
@@ -45,10 +44,6 @@ interface CompanyInterface extends \Magento\Framework\Api\ExtensibleDataInterfac
     public function getWebsiteId(): ?int;
 
     public function setWebsiteId(?int $websiteId): self;
-
-    public function getCustomerGroupId(): ?int;
-
-    public function setCustomerGroupId(?int $customerGroupId): self;
 
     public function getMainMemberId(): ?int;
 

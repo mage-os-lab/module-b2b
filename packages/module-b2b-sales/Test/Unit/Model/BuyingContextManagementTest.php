@@ -64,26 +64,26 @@ class BuyingContextManagementTest extends TestCase
         );
     }
 
-    public function testItSetsAPersonalContextClearingColumnsAndRevertingTheGroup(): void
+    public function testItSetsAPersonalContextClearingTheColumns(): void
     {
-        $data = ['company_id' => 5, 'company_unit_id' => 2, 'company_member_id' => 10, 'customer_group_id' => 4];
-        $quote = $this->cart($data, customerId: 7, customerGroupId: 1);
+        $data = ['company_id' => 5, 'company_unit_id' => 2, 'company_member_id' => 10];
+        $quote = $this->cart($data, customerId: 7);
 
         $context = $this->subject->setContext($quote, null);
 
         self::assertNull($data['company_id']);
         self::assertNull($data['company_unit_id']);
         self::assertNull($data['company_member_id']);
-        self::assertSame(1, $data['customer_group_id'], 'reverts to the customer group');
+        self::assertFalse(isset($data['customer_group_id']), 'B2B never touches the customer group');
         self::assertTrue($context->isPersonal());
         self::assertNull($context->getCompanyId());
     }
 
-    public function testItSetsACompanyContextDerivingTheMemberDefaultingTheUnitAndSwitchingTheGroup(): void
+    public function testItSetsACompanyContextDerivingTheMemberAndDefaultingTheUnit(): void
     {
         $data = [];
         $quote = $this->cart($data, customerId: 7);
-        $this->companyRepository->method('get')->willReturn($this->company(groupId: 4));
+        $this->companyRepository->method('get')->willReturn($this->company());
         $this->memberRepository->method('getList')->willReturn($this->membersFound($this->member(10)));
         $this->unitManagement->method('getDefaultUnit')->willReturn($this->unit(unitId: 2, companyId: 5));
 
@@ -92,7 +92,7 @@ class BuyingContextManagementTest extends TestCase
         self::assertSame(5, $data['company_id']);
         self::assertSame(2, $data['company_unit_id'], 'defaults to the company default unit');
         self::assertSame(10, $data['company_member_id'], 'derived from the active membership');
-        self::assertSame(4, $data['customer_group_id'], 'switches to the company price group');
+        self::assertFalse(isset($data['customer_group_id']), 'B2B never touches the customer group');
         self::assertFalse($context->isPersonal());
         self::assertSame(5, $context->getCompanyId());
         self::assertSame(2, $context->getCompanyUnitId());
@@ -103,21 +103,20 @@ class BuyingContextManagementTest extends TestCase
     {
         $data = [];
         $quote = $this->cart($data, customerId: 7);
-        $this->companyRepository->method('get')->willReturn($this->company(groupId: null));
+        $this->companyRepository->method('get')->willReturn($this->company());
         $this->memberRepository->method('getList')->willReturn($this->membersFound($this->member(10)));
         $this->unitRepository->method('get')->willReturn($this->unit(unitId: 7, companyId: 5));
 
         $this->subject->setContext($quote, 5, 7);
 
         self::assertSame(7, $data['company_unit_id']);
-        self::assertFalse(isset($data['customer_group_id']), 'no group change when the company has none');
     }
 
     public function testItRejectsAUnitFromAnotherCompany(): void
     {
         $data = [];
         $quote = $this->cart($data, customerId: 7);
-        $this->companyRepository->method('get')->willReturn($this->company(groupId: 4));
+        $this->companyRepository->method('get')->willReturn($this->company());
         $this->memberRepository->method('getList')->willReturn($this->membersFound($this->member(10)));
         $this->unitRepository->method('get')->willReturn($this->unit(unitId: 7, companyId: 99));
 
@@ -130,7 +129,7 @@ class BuyingContextManagementTest extends TestCase
     {
         $data = [];
         $quote = $this->cart($data, customerId: 7);
-        $this->companyRepository->method('get')->willReturn($this->company(groupId: 4));
+        $this->companyRepository->method('get')->willReturn($this->company());
         $this->memberRepository->method('getList')->willReturn($this->membersFound());
 
         $this->expectException(LocalizedException::class);
@@ -169,7 +168,7 @@ class BuyingContextManagementTest extends TestCase
      * @param array<string, mixed> $bag
      * @return Quote&Stub
      */
-    private function cart(array &$bag, ?int $customerId, int $customerGroupId = 1): Quote&Stub
+    private function cart(array &$bag, ?int $customerId): Quote&Stub
     {
         $quote = $this->createStub(Quote::class);
         $quote->method('getData')->willReturnCallback(
@@ -186,18 +185,14 @@ class BuyingContextManagementTest extends TestCase
 
         $customer = $this->createStub(CustomerInterface::class);
         $customer->method('getId')->willReturn($customerId);
-        $customer->method('getGroupId')->willReturn($customerGroupId);
         $quote->method('getCustomer')->willReturn($customer);
 
         return $quote;
     }
 
-    private function company(?int $groupId): CompanyInterface&Stub
+    private function company(): CompanyInterface&Stub
     {
-        $company = $this->createStub(CompanyInterface::class);
-        $company->method('getCustomerGroupId')->willReturn($groupId);
-
-        return $company;
+        return $this->createStub(CompanyInterface::class);
     }
 
     private function member(int $memberId): CompanyMemberInterface&Stub
