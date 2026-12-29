@@ -8,20 +8,19 @@ type Cart {
 }
 
 type Mutation {
-    setBuyingContext(input: SetBuyingContextInput!): SetBuyingContextOutput
-        @resolver(class: "MageOS\\B2BSalesGraphQl\\Model\\Resolver\\SetBuyingContext")
-        @doc(description: "Switch a cart between buying as a company (with a unit) and buying personally. Repoints the one active cart and reprices it to the company's customer group. The authenticated customer must be an active member of the company; a personal switch (no company_id) clears the context back to a B2C cart.")
+    selectBuyingContext(input: SelectBuyingContextInput!): SelectBuyingContextOutput
+        @resolver(class: "MageOS\\B2BSalesGraphQl\\Model\\Resolver\\SelectBuyingContext")
+        @doc(description: "Open the customer's cart for a buying option — personal, or a company with a unit — creating it if there is none. Each option keeps its own cart and items never move between them: selecting a different company returns that company's own cart, while changing the unit within the current company re-stamps and reprices the same cart. The returned cart carries its own id for all later cart operations. The customer must be an active member of an approved company, on that company's website, for an open unit they may buy for; omit company_id for the personal (B2C) cart.")
 }
 
-input SetBuyingContextInput @doc(description: "Input for setBuyingContext.") {
-    cart_id: String! @doc(description: "Masked id of the cart to repoint.")
-    company_id: Int @doc(description: "Company to buy as; omit or null for a personal (B2C) cart.")
+input SelectBuyingContextInput @doc(description: "Input for selectBuyingContext.") {
+    company_id: Int @doc(description: "Company to buy as; omit or null for the personal (B2C) cart.")
     company_unit_id: Int @doc(description: "Unit within the company; when omitted the company's default unit is used. Ignored for a personal cart.")
 }
 
-type SetBuyingContextOutput @doc(description: "Result of switching a cart's buying context.") {
-    cart: Cart! @doc(description: "The repriced cart, so prices and totals can be re-read after the switch.")
-    buying_context: BuyingContext! @doc(description: "The context that was applied.")
+type SelectBuyingContextOutput @doc(description: "Result of selecting a buying option's cart.") {
+    cart: Cart! @doc(description: "The selected option's cart — created if the customer had none — carrying its own id and up-to-date prices and totals.")
+    buying_context: BuyingContext! @doc(description: "The context stamped on that cart.")
 }
 
 type BuyingContext @doc(description: "The company / unit / membership a cart is buying as, or a personal context when there is no company.") {
