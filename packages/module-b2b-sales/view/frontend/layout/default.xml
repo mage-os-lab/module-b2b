@@ -21,15 +21,5 @@
                 </arguments>
             </block>
         </referenceBlock>
-        <referenceBlock name="customer_account_navigation">
-            <block class="Magento\Customer\Block\Account\SortLink"
-                   name="mageos-b2b-context-account-link">
-                <arguments>
-                    <argument name="label" xsi:type="string" translate="true">Buying Context</argument>
-                    <argument name="path" xsi:type="string">b2b/context</argument>
-                    <argument name="sortOrder" xsi:type="number">250</argument>
-                </arguments>
-            </block>
-        </referenceBlock>
     </body>
 </page>
