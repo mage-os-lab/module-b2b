@@ -8,8 +8,7 @@
 <!--
     Storage for the two sample custom fields (see extension_attributes.xml).
     Declarative schema merges across modules, so this module adds nullable
-    columns to the Company table without touching core (Gregor's "modules add
-    nullable columns, no migration" rule, issue #8). A repository plugin maps
+    columns to the Company table without touching core. A repository plugin maps
     these columns to/from the extension attributes.
 
     Note: bundling storage with the GraphQL adapter is a demo convenience; a

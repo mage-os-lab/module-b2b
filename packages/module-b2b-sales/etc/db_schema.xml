@@ -4,8 +4,7 @@
  * Copyright © Mage-OS. All rights reserved.
  * See LICENSE for license details.
  *
- * Records which company / unit / member a cart and order are for (issue #8,
- * Gregor's rule 3). Columns are nullable so the suite can be installed and the
+ * Records which company / unit / member a cart and order are for. Columns are nullable so the suite can be installed and the
  * store still sells B2C: a null company is a personal order. No foreign keys to
  * the company tables — an order is an immutable record and keeps its company
  * name / terms snapshot even if the company is later removed.
