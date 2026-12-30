@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <!-- Static entry links (no per-customer data, so they are FPC-safe). The
+             selector page itself is non-cacheable and shows the customer's own
+             options. -->
+        <referenceBlock name="header.links">
+            <block class="Magento\Framework\View\Element\Html\Link\Current"
+                   name="mageos-b2b-context-header-link">
+                <arguments>
+                    <argument name="label" xsi:type="string" translate="true">Buying Context</argument>
+                    <argument name="path" xsi:type="string">b2b/context</argument>
+                    <argument name="sortOrder" xsi:type="number">150</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
+        <referenceBlock name="customer_account_navigation">
+            <block class="Magento\Customer\Block\Account\SortLink"
+                   name="mageos-b2b-context-account-link">
+                <arguments>
+                    <argument name="label" xsi:type="string" translate="true">Buying Context</argument>
+                    <argument name="path" xsi:type="string">b2b/context</argument>
+                    <argument name="sortOrder" xsi:type="number">250</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
+    </body>
+</page>

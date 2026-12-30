@@ -1,0 +1,48 @@
+<?php
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ *
+ * @var \MageOS\B2BSales\Block\Context\Selector $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+?>
+<div class="b2b-buying-context-selector">
+    <?php if (!$block->hasOptions()): ?>
+        <p class="b2b-buying-context-empty">
+            <?= $escaper->escapeHtml(__('You are not a member of any company, so there is nothing to switch. You are buying personally.')) ?>
+        </p>
+    <?php else: ?>
+        <p><?= $escaper->escapeHtml(__('Choose who you are buying as. Each option keeps its own cart.')) ?></p>
+        <form action="<?= $escaper->escapeUrl($block->getApplyUrl()) ?>" method="post" id="b2b-buying-context-form">
+            <?= $block->getBlockHtml('formkey') ?>
+            <fieldset class="fieldset">
+                <ul class="b2b-buying-context-options">
+                    <?php foreach ($block->getOptions() as $option): ?>
+                        <li class="b2b-buying-context-option<?= $option->isCurrent() ? ' _current' : '' ?>">
+                            <label>
+                                <input type="radio"
+                                       name="company_id"
+                                       value="<?= $escaper->escapeHtmlAttr($block->getOptionValue($option)) ?>"
+                                    <?= $option->isCurrent() ? ' checked="checked"' : '' ?>/>
+                                <span><?= $escaper->escapeHtml($option->getLabel()) ?></span>
+                                <?php if ($option->isCurrent()): ?>
+                                    <span class="b2b-buying-context-current-badge">
+                                        <?= $escaper->escapeHtml(__('(current)')) ?>
+                                    </span>
+                                <?php endif; ?>
+                            </label>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </fieldset>
+            <div class="actions-toolbar">
+                <div class="primary">
+                    <button type="submit" class="action primary">
+                        <span><?= $escaper->escapeHtml(__('Apply')) ?></span>
+                    </button>
+                </div>
+            </div>
+        </form>
+    <?php endif; ?>
+</div>

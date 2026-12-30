@@ -40,7 +40,12 @@ owns the rules; the storefront wiring here makes the switch work:
   personal cart there (non-members are unaffected). Enforced in
   `getCartForContext`, so it covers every channel.
 
-The Luma / Hyvä selector and switcher UI are a follow-up; the GraphQL channel
+The Luma selector lives at **`/b2b/context`** (route `b2b`): a non-cacheable
+page listing the options with a form-key-protected POST to
+`Controller\Context\Apply`, reached from static links in the header and the My
+Account navigation. `Block\Context\Selector` + `Model\BuyingContextOptions`
+build the list. An inline header *dropdown* (fed by a customer-data section so
+it stays FPC-safe) and the Hyvä storefront are follow-ups; the GraphQL channel
 uses `selectBuyingContext` (module-b2b-sales-graphql) instead of this session.
 
 ## Requirements
