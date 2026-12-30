@@ -26,6 +26,7 @@ use MageOS\B2BCompany\Model\MemberStatus;
 use MageOS\B2BSales\Api\BuyingContextManagementInterface;
 use MageOS\B2BSales\Api\Data\BuyingContextInterface;
 use MageOS\B2BSales\Api\Data\BuyingContextInterfaceFactory;
+use MageOS\B2BSales\Model\Config\BuyingContextConfig;
 
 /**
  * @see BuyingContextManagementInterface for the contract and the slice's design.
@@ -45,7 +46,8 @@ class BuyingContextManagement implements BuyingContextManagementInterface
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
         private readonly BuyingContextInterfaceFactory $contextFactory,
         private readonly QuoteFactory $quoteFactory,
-        private readonly CustomerRepositoryInterface $customerRepository
+        private readonly CustomerRepositoryInterface $customerRepository,
+        private readonly BuyingContextConfig $config
     ) {
     }
 
@@ -55,6 +57,10 @@ class BuyingContextManagement implements BuyingContextManagementInterface
         ?int $companyId,
         ?int $companyUnitId = null
     ): CartInterface {
+        if ($companyId === null) {
+            $this->assertPrivatePurchaseAllowed($customerId, $storeId);
+        }
+
         $cart = $this->findActiveCart($customerId, $storeId, $companyId)
             ?? $this->createCart($customerId, $storeId);
 
@@ -128,6 +134,35 @@ class BuyingContextManagement implements BuyingContextManagementInterface
         $quote->setData(self::COMPANY_ID, $companyId);
         $quote->setData(self::COMPANY_UNIT_ID, $unitId);
         $quote->setData(self::COMPANY_MEMBER_ID, (int) $member->getMemberId());
+    }
+
+    /**
+     * A company member may be barred from shopping privately on a website the
+     * merchant runs as B2B-only (Gregor / Lau, issue #8). Non-members always may:
+     * the restriction is about mingling company and personal buying, which only
+     * a member can do. Checked only on the personal option, once, at selection.
+     */
+    private function assertPrivatePurchaseAllowed(int $customerId, int $storeId): void
+    {
+        if ($this->config->isPrivatePurchaseAllowed($storeId)) {
+            return;
+        }
+
+        if ($this->hasActiveMembership($customerId)) {
+            throw new LocalizedException(
+                __('Private purchases are not allowed here; please buy as your company.')
+            );
+        }
+    }
+
+    private function hasActiveMembership(int $customerId): bool
+    {
+        $this->searchCriteriaBuilder
+            ->addFilter(CompanyMemberInterface::CUSTOMER_ID, $customerId)
+            ->addFilter(CompanyMemberInterface::STATUS, MemberStatus::ACTIVE)
+            ->setPageSize(1);
+
+        return $this->memberRepository->getList($this->searchCriteriaBuilder->create())->getTotalCount() > 0;
     }
 
     private function activeMembership(int $customerId, int $companyId): CompanyMemberInterface

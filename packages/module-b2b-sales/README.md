@@ -18,10 +18,36 @@ This is **Slice A** of the purchasing spine (attribution). The buying-context
 switch (Slice B) and checkout enforcement / pricing (Slice C) build on these
 columns.
 
+## Buying context (storefront)
+
+A member may buy as their company or privately, each option keeping its **own
+cart** (items never move between them — Gregor's rule 3). `BuyingContextManagement`
+owns the rules; the storefront wiring here makes the switch work:
+
+- **Selection lives in the customer session** (`Model\Session\BuyingContextSelection`,
+  stored via `SelectionStorageInterface`). It is the source of truth; the cart
+  only carries a stamped copy.
+- `Model\ApplyBuyingContextSelection` is the entry point a selector / header
+  switcher calls: it resolves (and creates if needed) the option's cart through
+  `getCartForContext`, records the selection, and points the checkout session at
+  that cart.
+- A **frontend-only** `around` plugin on `CartRepositoryInterface::getActiveForCustomer`
+  (`Plugin\LoadSelectedOptionCart`) makes the storefront load the *selected*
+  option's cart rather than the newest one. REST, GraphQL and admin keep native
+  behaviour (they address carts by id).
+- **`b2b/buying_context/allow_private_purchases`** (website scope, default *Yes*):
+  set to *No* for a B2B-only website, and company members can no longer open a
+  personal cart there (non-members are unaffected). Enforced in
+  `getCartForContext`, so it covers every channel.
+
+The Luma / Hyvä selector and switcher UI are a follow-up; the GraphQL channel
+uses `selectBuyingContext` (module-b2b-sales-graphql) instead of this session.
+
 ## Requirements
 
 Mage-OS / Magento 2 (`magento/framework ^103.0`), PHP 8.3–8.5,
-`mage-os/module-b2b-company`, `magento/module-quote`, `magento/module-sales`.
+`mage-os/module-b2b-company`, `magento/module-quote`, `magento/module-sales`,
+`magento/module-checkout`, `magento/module-customer`, `magento/module-store`.
 
 ## Install
 

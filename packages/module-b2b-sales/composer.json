@@ -9,6 +9,9 @@
         "magento/module-quote": "*",
         "magento/module-sales": "*",
         "magento/module-payment": "*",
+        "magento/module-checkout": "*",
+        "magento/module-customer": "*",
+        "magento/module-store": "*",
         "magento/framework": "^103.0"
     },
     "autoload": {

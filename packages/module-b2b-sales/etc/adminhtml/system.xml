@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="b2b" translate="label" sortOrder="300" showInDefault="1" showInWebsite="1" showInStore="0">
+            <label>B2B</label>
+            <tab>customer</tab>
+            <resource>MageOS_B2BSales::config</resource>
+            <group id="buying_context" translate="label" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="0">
+                <label>Buying Context</label>
+                <field id="allow_private_purchases" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="0">
+                    <label>Allow Private Purchases</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>When set to No, company members on this website must buy as their company and cannot shop privately (B2C). Customers who are not company members are unaffected. Use No for a B2B-only website.</comment>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>
