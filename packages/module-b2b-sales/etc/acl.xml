@@ -11,8 +11,10 @@
         <resources>
             <resource id="Magento_Backend::admin">
                 <resource id="Magento_Backend::stores">
-                    <resource id="Magento_Config::config">
-                        <resource id="MageOS_B2BSales::config" title="B2B Buying Context Section" translate="title" sortOrder="300"/>
+                    <resource id="Magento_Backend::stores_settings">
+                        <resource id="Magento_Config::config">
+                            <resource id="MageOS_B2BSales::config" title="B2B Buying Context Section" translate="title" sortOrder="300"/>
+                        </resource>
                     </resource>
                 </resource>
             </resource>
