@@ -12,6 +12,7 @@ use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
+use MageOS\B2BCompany\Api\CompanyPaymentMethodManagementInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterfaceFactory;
@@ -23,7 +24,8 @@ class Save extends Action implements HttpPostActionInterface
     public function __construct(
         Context $context,
         private readonly CompanyRepositoryInterface $companyRepository,
-        private readonly CompanyInterfaceFactory $companyFactory
+        private readonly CompanyInterfaceFactory $companyFactory,
+        private readonly CompanyPaymentMethodManagementInterface $paymentMethods
     ) {
         parent::__construct($context);
     }
@@ -47,6 +49,8 @@ class Save extends Action implements HttpPostActionInterface
 
             $company->addData($this->normalize($data));
             $company = $this->companyRepository->save($company);
+
+            $this->paymentMethods->setAllowedMethodCodes((int) $company->getEntityId(), $this->methodCodes($data));
 
             $this->messageManager->addSuccessMessage(__('The company has been saved.'));
 
@@ -76,7 +80,7 @@ class Save extends Action implements HttpPostActionInterface
      */
     private function normalize(array $data): array
     {
-        unset($data['form_key']);
+        unset($data['form_key'], $data['payment_methods']);
 
         if (empty($data['entity_id'])) {
             unset($data['entity_id']);
@@ -89,5 +93,18 @@ class Save extends Action implements HttpPostActionInterface
         }
 
         return $data;
+    }
+
+    /**
+     * The selected allow-list method codes, if any (the field is a multiselect).
+     *
+     * @param array<string, mixed> $data
+     * @return string[]
+     */
+    private function methodCodes(array $data): array
+    {
+        $codes = $data['payment_methods'] ?? [];
+
+        return is_array($codes) ? array_map('strval', $codes) : [];
     }
 }

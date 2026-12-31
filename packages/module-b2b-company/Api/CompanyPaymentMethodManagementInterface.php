@@ -8,7 +8,7 @@ declare(strict_types=1);
 namespace MageOS\B2BCompany\Api;
 
 /**
- * Reads a company's payment-method allow-list.
+ * Reads and writes a company's payment-method allow-list.
  *
  * @api
  */
@@ -27,4 +27,16 @@ interface CompanyPaymentMethodManagementInterface
      * @return string[]
      */
     public function getAllowedMethodCodes(int $companyId, ?int $unitId = null): array;
+
+    /**
+     * Replace the allow-list at one scope with $methodCodes.
+     *
+     * The scope is the company itself (unit null) or one of its units. Only that
+     * scope's entries are touched — setting the company-wide list leaves every
+     * unit's own list intact, and vice versa. An empty $methodCodes clears the
+     * scope, which (per getAllowedMethodCodes) restores "do not restrict" there.
+     *
+     * @param string[] $methodCodes
+     */
+    public function setAllowedMethodCodes(int $companyId, array $methodCodes, ?int $unitId = null): void;
 }
