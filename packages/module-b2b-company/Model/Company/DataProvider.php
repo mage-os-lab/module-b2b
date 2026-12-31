@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace MageOS\B2BCompany\Model\Company;
 
 use Magento\Ui\DataProvider\AbstractDataProvider;
+use MageOS\B2BCompany\Api\CompanyPaymentMethodManagementInterface;
 use MageOS\B2BCompany\Model\ResourceModel\Company\Collection;
 use MageOS\B2BCompany\Model\ResourceModel\Company\CollectionFactory;
 
@@ -30,6 +31,7 @@ class DataProvider extends AbstractDataProvider
         string $primaryFieldName,
         string $requestFieldName,
         CollectionFactory $collectionFactory,
+        private readonly CompanyPaymentMethodManagementInterface $paymentMethods,
         array $meta = [],
         array $data = []
     ) {
@@ -51,7 +53,10 @@ class DataProvider extends AbstractDataProvider
 
         $this->loadedData = [];
         foreach ($this->collection->getItems() as $company) {
-            $this->loadedData[(int) $company->getId()] = $company->getData();
+            $companyId = (int) $company->getId();
+            $data = $company->getData();
+            $data['payment_methods'] = $this->paymentMethods->getAllowedMethodCodes($companyId);
+            $this->loadedData[$companyId] = $data;
         }
 
         return $this->loadedData;

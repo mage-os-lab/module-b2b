@@ -8,6 +8,12 @@ addresses**, with an admin UI and an HMAC-signed member invite/accept flow.
 - Admin grids and forms for companies and members (ACL-gated).
 - Member invite: an admin invites an email, the invitee gets a signed link and
   binds their customer account on accept.
+- Payment-method allow-list: the company form's **Allowed Payment Methods** field
+  limits checkout (when buying as the company) to the chosen methods; empty means
+  no restriction. `CompanyPaymentMethodManagementInterface` resolves it
+  most-specific-wins (a unit's own list overrides the company's); enforcement
+  lives in `mage-os/module-b2b-sales`. The admin field edits the company-wide
+  list — per-unit editing is a follow-up.
 
 ## Requirements
 

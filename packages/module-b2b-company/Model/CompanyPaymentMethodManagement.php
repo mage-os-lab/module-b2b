@@ -8,12 +8,14 @@ declare(strict_types=1);
 namespace MageOS\B2BCompany\Model;
 
 use MageOS\B2BCompany\Api\CompanyPaymentMethodManagementInterface;
+use MageOS\B2BCompany\Model\ResourceModel\CompanyPaymentMethod as CompanyPaymentMethodResource;
 use MageOS\B2BCompany\Model\ResourceModel\CompanyPaymentMethod\CollectionFactory;
 
 class CompanyPaymentMethodManagement implements CompanyPaymentMethodManagementInterface
 {
     public function __construct(
-        private readonly CollectionFactory $collectionFactory
+        private readonly CollectionFactory $collectionFactory,
+        private readonly CompanyPaymentMethodResource $resource
     ) {
     }
 
@@ -30,6 +32,42 @@ class CompanyPaymentMethodManagement implements CompanyPaymentMethodManagementIn
         }
 
         return $this->codesFor($companyId, null);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function setAllowedMethodCodes(int $companyId, array $methodCodes, ?int $unitId = null): void
+    {
+        $connection = $this->resource->getConnection();
+        $table = $this->resource->getMainTable();
+
+        $codes = array_values(
+            array_unique(array_filter(array_map('strval', $methodCodes), static fn (string $c): bool => $c !== ''))
+        );
+
+        $connection->beginTransaction();
+        try {
+            $where = ['company_id = ?' => $companyId];
+            $where[] = $unitId === null ? 'unit_id IS NULL' : $connection->quoteInto('unit_id = ?', $unitId);
+            $connection->delete($table, $where);
+
+            if ($codes !== []) {
+                $connection->insertMultiple($table, array_map(
+                    static fn (string $code): array => [
+                        'company_id' => $companyId,
+                        'unit_id' => $unitId,
+                        'method_code' => $code,
+                    ],
+                    $codes
+                ));
+            }
+
+            $connection->commit();
+        } catch (\Throwable $e) {
+            $connection->rollBack();
+            throw $e;
+        }
     }
 
     /**
