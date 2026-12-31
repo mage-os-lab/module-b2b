@@ -5,10 +5,10 @@ so a company's purchases are attributed and the order keeps an immutable record
 of the context it was placed in.
 
 - Nullable `company_id`, `company_unit_id`, `company_member_id` on `quote` and
-  `sales_order`, plus `company_name` / `payment_terms` **snapshots** on the
-  order. Nullable and FK-free on purpose: B2C orders coexist (a null company is
-  a personal order), and the order's snapshot survives the company being
-  changed or removed.
+  `sales_order`, plus `company_name` / `company_unit_name` / `payment_terms`
+  **snapshots** on the order. Nullable and FK-free on purpose: B2C orders coexist
+  (a null company is a personal order), and the order's snapshot survives the
+  company or unit being renamed, closed or removed.
 - Extension attributes + read plugins surface the context on the cart and order
   APIs.
 - An observer on `sales_model_service_quote_submit_before` copies the cart's

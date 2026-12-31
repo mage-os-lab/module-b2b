@@ -85,7 +85,7 @@ class BuyingContextManagement implements BuyingContextManagementInterface
         }
 
         // Repoint the cart and recollect totals. Prices follow the member's own
-        // customer group today (B2B no longer touches the group — Gregor rule 2);
+        // customer group today (B2B no longer touches the group);
         // company pricing arrives later via PriceList. (setData('totals_collected_flag', …)
         // is what setTotalsCollectedFlag() does; using it keeps the call off
         // Quote's magic methods.)

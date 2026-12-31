@@ -103,7 +103,7 @@ public function canView(OrderInterface $order, CustomerInterface|UserInterface $
         return true; // the customer who placed it
     }
     // A company admin sees orders placed for a company they administer. The
-    // order snapshots the company it was bought for (Gregor's rule) and never
+    // order snapshots the company it was bought for and never
     // changes it, so we simply ask whether this user is an active admin of
     // that company.
     return $this->memberships->isActiveAdmin((int) $user->getId(), (int) $order->getCompanyId());

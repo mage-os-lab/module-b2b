@@ -10,7 +10,7 @@ namespace MageOS\B2BCompanyRoles\Api\Data;
 /**
  * A role, matched by its code to the role_code the member carries
  * (company_member.role_code), granting a set of capability tokens (resources).
- * A role with a null company_id is a reusable template (per Gregor's model); PR1
+ * A role with a null company_id is a reusable template; PR1
  * only uses company-scoped rows.
  */
 interface CompanyRoleInterface

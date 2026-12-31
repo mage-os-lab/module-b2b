@@ -49,15 +49,15 @@
         <columnsControls name="columns_controls"/>
         <filters name="listing_filters"/>
         <massaction name="listing_massaction">
-            <action name="delete">
+            <action name="close">
                 <settings>
                     <confirm>
-                        <message translate="true">Are you sure you want to delete the selected companies?</message>
-                        <title translate="true">Delete companies</title>
+                        <message translate="true">Close the selected companies? They can no longer place orders and are hidden from their buyers. Records and past orders are kept; you can approve them again later.</message>
+                        <title translate="true">Close companies</title>
                     </confirm>
-                    <url path="b2bcompany/company/massDelete"/>
-                    <type>delete</type>
-                    <label translate="true">Delete</label>
+                    <url path="b2bcompany/company/massClose"/>
+                    <type>close</type>
+                    <label translate="true">Close</label>
                 </settings>
             </action>
         </massaction>

@@ -11,7 +11,7 @@ namespace MageOS\B2BCompany\Api\Data;
  * B2B Company Address — owned by the company, not a customer,
  * so a site address stays when an employee leaves.
  *
- * Extensible so added fields (e.g. Lau's "site equipment") can be declared
+ * Extensible so added fields can be declared
  * natively; customer-API visibility is governed by FieldVisibilityInterface.
  *
  * @api

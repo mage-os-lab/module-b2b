@@ -20,6 +20,7 @@ class CompanyStatusTest extends TestCase
         self::assertSame('Approved', CompanyStatus::toLabel(CompanyStatus::APPROVED));
         self::assertSame('Rejected', CompanyStatus::toLabel(CompanyStatus::REJECTED));
         self::assertSame('Blocked', CompanyStatus::toLabel(CompanyStatus::BLOCKED));
+        self::assertSame('Closed', CompanyStatus::toLabel(CompanyStatus::CLOSED));
     }
 
     public function testItReturnsUnknownForAnUndefinedStatus(): void
@@ -31,7 +32,7 @@ class CompanyStatusTest extends TestCase
 
     public function testItExposesAllStatuses(): void
     {
-        self::assertCount(4, CompanyStatus::all());
+        self::assertCount(5, CompanyStatus::all());
     }
 
     /**

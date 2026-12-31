@@ -17,6 +17,7 @@
     <preference for="MageOS\B2BCompany\Api\Data\CompanyUnitInterface" type="MageOS\B2BCompany\Model\CompanyUnit"/>
     <preference for="MageOS\B2BCompany\Api\CompanyUnitRepositoryInterface" type="MageOS\B2BCompany\Model\CompanyUnitRepository"/>
     <preference for="MageOS\B2BCompany\Api\CompanyUnitManagementInterface" type="MageOS\B2BCompany\Model\CompanyUnitManagement"/>
+    <preference for="MageOS\B2BCompany\Api\CompanyManagementInterface" type="MageOS\B2BCompany\Model\CompanyManagement"/>
     <preference for="MageOS\B2BCompany\Api\CompanyPaymentMethodManagementInterface" type="MageOS\B2BCompany\Model\CompanyPaymentMethodManagement"/>
     <preference for="MageOS\B2BCompany\Api\FieldVisibilityInterface" type="MageOS\B2BCompany\Model\FieldVisibility"/>
     <!-- Fail-closed default; an optional roles module overrides this with a real resolver. -->

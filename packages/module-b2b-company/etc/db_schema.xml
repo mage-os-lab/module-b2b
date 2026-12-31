@@ -4,7 +4,7 @@
  * Copyright © Mage-OS. All rights reserved.
  * See LICENSE for license details.
  *
- * First-release B2B Company schema (per Gregor Pollak's proposal, issue #8).
+ * First-release B2B Company schema.
  * Flat tables; optional modules add tables + nullable columns later, no migration.
  */
 -->

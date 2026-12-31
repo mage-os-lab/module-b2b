@@ -12,15 +12,15 @@ use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
-use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
+use MageOS\B2BCompany\Api\CompanyManagementInterface;
 
-class Delete extends Action implements HttpPostActionInterface
+class Close extends Action implements HttpPostActionInterface
 {
     public const ADMIN_RESOURCE = 'MageOS_B2BCompany::company_manage';
 
     public function __construct(
         Context $context,
-        private readonly CompanyRepositoryInterface $companyRepository
+        private readonly CompanyManagementInterface $companyManagement
     ) {
         parent::__construct($context);
     }
@@ -32,14 +32,14 @@ class Delete extends Action implements HttpPostActionInterface
         $companyId = (int) $this->getRequest()->getParam('entity_id');
 
         if (!$companyId) {
-            $this->messageManager->addErrorMessage(__('We can\'t find a company to delete.'));
+            $this->messageManager->addErrorMessage(__('We can\'t find a company to close.'));
 
             return $resultRedirect->setPath('*/*/');
         }
 
         try {
-            $this->companyRepository->deleteById($companyId);
-            $this->messageManager->addSuccessMessage(__('The company has been deleted.'));
+            $this->companyManagement->close($companyId);
+            $this->messageManager->addSuccessMessage(__('The company has been closed.'));
         } catch (NoSuchEntityException $e) {
             $this->messageManager->addErrorMessage(__('This company no longer exists.'));
         } catch (\Exception $e) {
