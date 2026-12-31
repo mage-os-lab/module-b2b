@@ -2,8 +2,9 @@
 
 Per-company roles for the Mage-OS B2B suite: a role grants a set of **capability
 tokens**, and a member's role determines what they may do. The module is
-optional — installing it turns the company core's fail-closed
-`DenyAllMemberPermissions` into a real permission resolver.
+optional — company core's `BaseMemberPermissions` already honours the built-in
+`admin`/`buyer` codes; installing this module adds **custom** role codes with
+their own capability sets (the base codes keep their fixed permissions).
 
 - `CompanyRoleInterface` + repository. Roles are company-scoped, with reusable
   **template roles** (null company) the key leaves unconstrained.

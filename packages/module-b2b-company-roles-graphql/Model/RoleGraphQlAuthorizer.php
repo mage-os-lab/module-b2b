@@ -47,7 +47,7 @@ class RoleGraphQlAuthorizer
 
     public function assertCanManage(int $customerId, int $companyId): void
     {
-        if (!$this->memberPermissions->isAllowed($customerId, $companyId, self::MANAGE_ROLES)) {
+        if (!$this->memberPermissions->isAllowed($customerId, $companyId, null, self::MANAGE_ROLES)) {
             throw new GraphQlAuthorizationException(
                 __('You are not authorized to manage roles for this company.')
             );

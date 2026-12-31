@@ -20,8 +20,8 @@
     <preference for="MageOS\B2BCompany\Api\CompanyManagementInterface" type="MageOS\B2BCompany\Model\CompanyManagement"/>
     <preference for="MageOS\B2BCompany\Api\CompanyPaymentMethodManagementInterface" type="MageOS\B2BCompany\Model\CompanyPaymentMethodManagement"/>
     <preference for="MageOS\B2BCompany\Api\FieldVisibilityInterface" type="MageOS\B2BCompany\Model\FieldVisibility"/>
-    <!-- Fail-closed default; an optional roles module overrides this with a real resolver. -->
-    <preference for="MageOS\B2BCompany\Api\MemberPermissionResolverInterface" type="MageOS\B2BCompany\Model\DenyAllMemberPermissions"/>
+    <!-- Base roles work, custom codes are denied; the roles module overrides this to resolve custom codes. -->
+    <preference for="MageOS\B2BCompany\Api\MemberPermissionResolverInterface" type="MageOS\B2BCompany\Model\BaseMemberPermissions"/>
 
     <!-- Every company gets its undeletable default unit the moment it is saved. -->
     <type name="MageOS\B2BCompany\Api\CompanyRepositoryInterface">

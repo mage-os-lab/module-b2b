@@ -16,17 +16,24 @@ namespace MageOS\B2BCompany\Api;
  * while who-can-do-what is a company's own concern, filled in by an optional
  * roles module.
  *
- * Company core ships only a deny-all default (nobody holds any capability), so a
- * field that requires one is locked until a capability provider is installed.
- * That keeps the default fail-closed and lets the roles module be optional.
+ * Company core ships a base-role default: the built-in codes `admin` (all
+ * capabilities) and `buyer` (none — buying is not capability-gated) always carry
+ * their fixed permissions, and any other code is denied until the roles module
+ * installs a resolver that gives custom codes meaning. That keeps the default
+ * fail-closed for custom capabilities while the base roles always work.
  */
 interface MemberPermissionResolverInterface
 {
     /**
      * @param int $customerId The native customer behind the membership.
-     * @param int $companyId   The company the capability is scoped to.
+     * @param int $companyId The company the capability is scoped to.
+     * @param int|null $unitId The unit the capability is scoped to, or null for the
+     *        whole company. Most-specific-wins: a member's per-unit role (once
+     *        CompanyStructure records one) overrides their company role; today a
+     *        member has one company-wide role, so this does not yet change the
+     *        answer.
      * @param string $permission The capability token, e.g. "manage_purchasing".
      * @return bool True only if the member is known to hold the capability.
      */
-    public function isAllowed(int $customerId, int $companyId, string $permission): bool;
+    public function isAllowed(int $customerId, int $companyId, ?int $unitId, string $permission): bool;
 }
