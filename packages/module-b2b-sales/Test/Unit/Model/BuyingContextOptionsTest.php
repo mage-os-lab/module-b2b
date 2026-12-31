@@ -17,6 +17,7 @@ use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
+use MageOS\B2BCompany\Model\CompanyStatus;
 use MageOS\B2BSales\Model\BuyingContextOption;
 use MageOS\B2BSales\Model\BuyingContextOptions;
 use MageOS\B2BSales\Model\Config\BuyingContextConfig;
@@ -47,6 +48,7 @@ class BuyingContextOptionsTest extends TestCase
 
         $store = $this->createStub(StoreInterface::class);
         $store->method('getId')->willReturn(1);
+        $store->method('getWebsiteId')->willReturn(1);
         $storeManager = $this->createStub(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);
 
@@ -128,6 +130,36 @@ class BuyingContextOptionsTest extends TestCase
         self::assertCount(1, $this->subject->getForCurrentCustomer());
     }
 
+    public function testUnapprovedCompanyIsExcluded(): void
+    {
+        $this->loggedInWithMemberships($this->member(5), $this->member(7));
+        $this->companyRepository->method('get')->willReturnMap([
+            [5, $this->company('Acme', CompanyStatus::PENDING)],
+            [7, $this->company('Globex')],
+        ]);
+        $this->config->method('isPrivatePurchaseAllowed')->willReturn(false);
+
+        $options = $this->subject->getForCurrentCustomer();
+
+        self::assertCount(1, $options);
+        $this->assertOption($options[0], 7, 'Globex', isPersonal: false, isCurrent: false);
+    }
+
+    public function testCompanyOnAnotherWebsiteIsExcluded(): void
+    {
+        $this->loggedInWithMemberships($this->member(5), $this->member(7));
+        $this->companyRepository->method('get')->willReturnMap([
+            [5, $this->company('Acme', CompanyStatus::APPROVED, 2)],
+            [7, $this->company('Globex', CompanyStatus::APPROVED, 1)],
+        ]);
+        $this->config->method('isPrivatePurchaseAllowed')->willReturn(false);
+
+        $options = $this->subject->getForCurrentCustomer();
+
+        self::assertCount(1, $options);
+        $this->assertOption($options[0], 7, 'Globex', isPersonal: false, isCurrent: false);
+    }
+
     private function loggedInWithMemberships(CompanyMemberInterface ...$members): void
     {
         $this->customerSession->method('isLoggedIn')->willReturn(true);
@@ -146,10 +178,15 @@ class BuyingContextOptionsTest extends TestCase
         return $member;
     }
 
-    private function company(string $name): CompanyInterface&Stub
-    {
+    private function company(
+        string $name,
+        int $status = CompanyStatus::APPROVED,
+        ?int $websiteId = null
+    ): CompanyInterface&Stub {
         $company = $this->createStub(CompanyInterface::class);
         $company->method('getName')->willReturn($name);
+        $company->method('getStatus')->willReturn($status);
+        $company->method('getWebsiteId')->willReturn($websiteId);
 
         return $company;
     }

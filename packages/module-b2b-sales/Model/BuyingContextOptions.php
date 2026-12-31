@@ -13,7 +13,9 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Store\Model\StoreManagerInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
+use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
+use MageOS\B2BCompany\Model\CompanyStatus;
 use MageOS\B2BCompany\Model\MemberStatus;
 use MageOS\B2BSales\Model\Config\BuyingContextConfig;
 use MageOS\B2BSales\Model\Session\BuyingContextSelection;
@@ -21,10 +23,11 @@ use MageOS\B2BSales\Model\Session\BuyingContextSelection;
 /**
  * Builds the list of buying options the current customer may choose from — the
  * personal (B2C) option when the store allows it, plus every company the
- * customer is an active member of (Gregor's selector: "Private / Company X /
- * Company Y"). The option the customer has selected this session is marked
- * current. A customer with no memberships gets an empty list: there is nothing
- * to switch between, so the selector stays hidden.
+ * customer is an active member of and could actually order as (approved, on this
+ * website) — Gregor's selector: "Private / Company X / Company Y". The option
+ * the customer has selected this session is marked current. A customer with no
+ * selectable memberships gets an empty list: there is nothing to switch between,
+ * so the selector stays hidden.
  */
 class BuyingContextOptions
 {
@@ -79,7 +82,8 @@ class BuyingContextOptions
     }
 
     /**
-     * Active-membership companies of the customer, id => name, deduplicated.
+     * Active-membership companies of the customer that are actually selectable,
+     * id => name, deduplicated.
      *
      * @return array<int, string>
      */
@@ -90,6 +94,8 @@ class BuyingContextOptions
             ->addFilter(CompanyMemberInterface::STATUS, MemberStatus::ACTIVE)
             ->create();
 
+        $websiteId = (int) $this->storeManager->getStore()->getWebsiteId();
+
         $companies = [];
         foreach ($this->memberRepository->getList($criteria)->getItems() as $member) {
             /** @var CompanyMemberInterface $member */
@@ -98,13 +104,35 @@ class BuyingContextOptions
                 continue;
             }
             try {
-                $companies[$companyId] = (string) $this->companyRepository->get($companyId)->getName();
+                $company = $this->companyRepository->get($companyId);
             } catch (NoSuchEntityException) {
                 // Membership points at a company that no longer exists; skip it.
                 continue;
             }
+            if (!$this->isSelectable($company, $websiteId)) {
+                continue;
+            }
+            $companies[$companyId] = (string) $company->getName();
         }
 
         return $companies;
+    }
+
+    /**
+     * Only offer a company the customer could actually place an order as: it must
+     * be approved and, when its website is set, sell on the current website. This
+     * mirrors the company-level checks in BuyingContextManagement::getCartForContext
+     * so the selector never lists an option that would be rejected on submit (the
+     * apply-time validation stays as the authoritative backstop).
+     */
+    private function isSelectable(CompanyInterface $company, int $websiteId): bool
+    {
+        if ($company->getStatus() !== CompanyStatus::APPROVED) {
+            return false;
+        }
+
+        $companyWebsiteId = $company->getWebsiteId();
+
+        return $companyWebsiteId === null || (int) $companyWebsiteId === $websiteId;
     }
 }
