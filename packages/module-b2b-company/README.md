@@ -12,8 +12,9 @@ addresses**, with an admin UI and an HMAC-signed member invite/accept flow.
   limits checkout (when buying as the company) to the chosen methods; empty means
   no restriction. `CompanyPaymentMethodManagementInterface` resolves it
   most-specific-wins (a unit's own list overrides the company's); enforcement
-  lives in `mage-os/module-b2b-sales`. The admin field edits the company-wide
-  list — per-unit editing is a follow-up.
+  lives in `mage-os/module-b2b-sales`. The form also has a **Per-Unit Payment
+  Methods** section — one multiselect per unit — so a unit can override the
+  company-wide list; leaving a unit's field empty inherits it.
 
 ## Requirements
 

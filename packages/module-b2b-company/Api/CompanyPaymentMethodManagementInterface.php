@@ -29,6 +29,19 @@ interface CompanyPaymentMethodManagementInterface
     public function getAllowedMethodCodes(int $companyId, ?int $unitId = null): array;
 
     /**
+     * The method codes stored at exactly one scope, with NO inheritance.
+     *
+     * The scope is the company itself (unit null) or one of its units. Unlike
+     * {@see getAllowedMethodCodes()}, a unit with no list of its own returns []
+     * here — never the company-wide list. This is the raw list an admin edits for
+     * that scope, so it pairs with {@see setAllowedMethodCodes()}; the checkout
+     * read is getAllowedMethodCodes(), which applies most-specific-wins.
+     *
+     * @return string[]
+     */
+    public function getConfiguredMethodCodes(int $companyId, ?int $unitId = null): array;
+
+    /**
      * Replace the allow-list at one scope with $methodCodes.
      *
      * The scope is the company itself (unit null) or one of its units. Only that

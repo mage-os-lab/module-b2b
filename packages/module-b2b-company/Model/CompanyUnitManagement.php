@@ -48,4 +48,24 @@ class CompanyUnitManagement implements CompanyUnitManagementInterface
 
         return $this->unitRepository->save($unit);
     }
+
+    public function getUnits(int $companyId): array
+    {
+        $criteria = $this->searchCriteriaBuilder
+            ->addFilter(CompanyUnitInterface::COMPANY_ID, $companyId)
+            ->addFilter(CompanyUnitInterface::IS_ACTIVE, 1)
+            ->create();
+
+        $units = array_values($this->unitRepository->getList($criteria)->getItems());
+
+        usort($units, static function (CompanyUnitInterface $a, CompanyUnitInterface $b): int {
+            if ($a->isDefault() !== $b->isDefault()) {
+                return $a->isDefault() ? -1 : 1;
+            }
+
+            return strcmp($a->getName(), $b->getName());
+        });
+
+        return $units;
+    }
 }

@@ -14,8 +14,10 @@ use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use MageOS\B2BCompany\Api\CompanyPaymentMethodManagementInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
+use MageOS\B2BCompany\Api\CompanyUnitManagementInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterfaceFactory;
+use MageOS\B2BCompany\Model\Company\DataProvider;
 
 class Save extends Action implements HttpPostActionInterface
 {
@@ -25,7 +27,8 @@ class Save extends Action implements HttpPostActionInterface
         Context $context,
         private readonly CompanyRepositoryInterface $companyRepository,
         private readonly CompanyInterfaceFactory $companyFactory,
-        private readonly CompanyPaymentMethodManagementInterface $paymentMethods
+        private readonly CompanyPaymentMethodManagementInterface $paymentMethods,
+        private readonly CompanyUnitManagementInterface $unitManagement
     ) {
         parent::__construct($context);
     }
@@ -50,7 +53,9 @@ class Save extends Action implements HttpPostActionInterface
             $company->addData($this->normalize($data));
             $company = $this->companyRepository->save($company);
 
-            $this->paymentMethods->setAllowedMethodCodes((int) $company->getEntityId(), $this->methodCodes($data));
+            $savedId = (int) $company->getEntityId();
+            $this->paymentMethods->setAllowedMethodCodes($savedId, $this->methodCodes($data, 'payment_methods'));
+            $this->saveUnitMethodCodes($savedId, $data);
 
             $this->messageManager->addSuccessMessage(__('The company has been saved.'));
 
@@ -82,6 +87,13 @@ class Save extends Action implements HttpPostActionInterface
     {
         unset($data['form_key'], $data['payment_methods']);
 
+        // The per-unit allow-list fields are generated, not company columns.
+        foreach (array_keys($data) as $key) {
+            if (str_starts_with((string) $key, DataProvider::UNIT_FIELD_PREFIX)) {
+                unset($data[$key]);
+            }
+        }
+
         if (empty($data['entity_id'])) {
             unset($data['entity_id']);
         }
@@ -96,14 +108,31 @@ class Save extends Action implements HttpPostActionInterface
     }
 
     /**
-     * The selected allow-list method codes, if any (the field is a multiselect).
+     * Persist each unit's own allow-list. Driven by the company's current units,
+     * not the posted keys, so a unit whose multiselect was cleared (multiselects
+     * drop out of the POST when empty) has its list cleared too.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function saveUnitMethodCodes(int $companyId, array $data): void
+    {
+        foreach ($this->unitManagement->getUnits($companyId) as $unit) {
+            $unitId = (int) $unit->getUnitId();
+            $codes = $this->methodCodes($data, DataProvider::unitField($unitId));
+            $this->paymentMethods->setAllowedMethodCodes($companyId, $codes, $unitId);
+        }
+    }
+
+    /**
+     * The selected allow-list method codes at $key, if any (the field is a
+     * multiselect, so an unselected one is absent from the POST).
      *
      * @param array<string, mixed> $data
      * @return string[]
      */
-    private function methodCodes(array $data): array
+    private function methodCodes(array $data, string $key): array
     {
-        $codes = $data['payment_methods'] ?? [];
+        $codes = $data[$key] ?? [];
 
         return is_array($codes) ? array_map('strval', $codes) : [];
     }
