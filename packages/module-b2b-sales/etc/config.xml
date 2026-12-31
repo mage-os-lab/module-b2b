@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <b2b>
+            <buying_context>
+                <!-- Mixed B2B/B2C by default: members may also shop privately. -->
+                <allow_private_purchases>1</allow_private_purchases>
+            </buying_context>
+        </b2b>
+    </default>
+</config>

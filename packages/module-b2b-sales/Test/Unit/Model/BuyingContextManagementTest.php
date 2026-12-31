@@ -29,6 +29,7 @@ use MageOS\B2BCompany\Model\CompanyStatus;
 use MageOS\B2BSales\Api\Data\BuyingContextInterfaceFactory;
 use MageOS\B2BSales\Model\BuyingContext;
 use MageOS\B2BSales\Model\BuyingContextManagement;
+use MageOS\B2BSales\Model\Config\BuyingContextConfig;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
@@ -41,6 +42,7 @@ class BuyingContextManagementTest extends TestCase
     private CompanyUnitManagementInterface&Stub $unitManagement;
     private QuoteFactory&Stub $quoteFactory;
     private CustomerRepositoryInterface&Stub $customerRepository;
+    private bool $privatePurchaseAllowed = true;
     private BuyingContextManagement $subject;
 
     protected function setUp(): void
@@ -62,6 +64,9 @@ class BuyingContextManagementTest extends TestCase
             static fn (array $a) => new BuyingContext($a['companyId'], $a['companyUnitId'], $a['companyMemberId'])
         );
 
+        $config = $this->createStub(BuyingContextConfig::class);
+        $config->method('isPrivatePurchaseAllowed')->willReturnCallback(fn () => $this->privatePurchaseAllowed);
+
         $this->subject = new BuyingContextManagement(
             $this->cartRepository,
             $this->companyRepository,
@@ -71,7 +76,8 @@ class BuyingContextManagementTest extends TestCase
             $searchCriteriaBuilder,
             $contextFactory,
             $this->quoteFactory,
-            $this->customerRepository
+            $this->customerRepository,
+            $config
         );
     }
 
@@ -123,6 +129,32 @@ class BuyingContextManagementTest extends TestCase
 
         self::assertSame($existing, $cart);
         self::assertNull($data['company_id'], 'personal option clears the company columns');
+    }
+
+    public function testItRejectsPersonalForAMemberWhenPrivatePurchasesAreDisabled(): void
+    {
+        $this->privatePurchaseAllowed = false;
+        $this->memberRepository->method('getList')->willReturn($this->membersFound($this->member(10)));
+        // Rejected before any cart is resolved.
+        $this->cartRepository->method('getList')->willThrowException(new \RuntimeException('should not reach cart'));
+
+        $this->expectException(LocalizedException::class);
+
+        $this->subject->getCartForContext(7, 1, null);
+    }
+
+    public function testItAllowsPersonalForANonMemberWhenPrivatePurchasesAreDisabled(): void
+    {
+        $this->privatePurchaseAllowed = false;
+        $this->memberRepository->method('getList')->willReturn($this->membersFound()); // no memberships
+        $data = ['company_id' => 5];
+        $existing = $this->cart($data, customerId: 7);
+        $this->cartRepository->method('getList')->willReturn($this->cartList($existing));
+
+        $cart = $this->subject->getCartForContext(7, 1, null);
+
+        self::assertSame($existing, $cart);
+        self::assertNull($data['company_id'], 'a non-member still gets their personal cart');
     }
 
     public function testItSetsAPersonalContextClearingTheColumns(): void
@@ -321,6 +353,7 @@ class BuyingContextManagementTest extends TestCase
     {
         $result = $this->createStub(SearchResultsInterface::class);
         $result->method('getItems')->willReturn($members);
+        $result->method('getTotalCount')->willReturn(count($members));
 
         return $result;
     }

@@ -11,6 +11,8 @@
                 type="MageOS\B2BSales\Model\BuyingContext"/>
     <preference for="MageOS\B2BSales\Api\BuyingContextManagementInterface"
                 type="MageOS\B2BSales\Model\BuyingContextManagement"/>
+    <preference for="MageOS\B2BSales\Model\Session\SelectionStorageInterface"
+                type="MageOS\B2BSales\Model\Session\CustomerSessionSelectionStorage"/>
 
     <type name="Magento\Sales\Api\OrderRepositoryInterface">
         <plugin name="mageos_b2b_sales_expose_order_company_attributes"
