@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <!-- Inline header switcher. The bootstrap markup is FPC-safe (static); the
+             per-customer options are delivered by the b2b-buying-context
+             customer-data section and rendered client-side. Members see a
+             dropdown; guests and non-members see nothing. The full selector page
+             (/b2b/context) stays reachable from the account navigation. -->
+        <referenceContainer name="header.panel">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="mageos-b2b-context-switcher"
+                   template="MageOS_B2BSales::html/buying-context-switcher.phtml"
+                   before="header.links"/>
+        </referenceContainer>
+    </body>
+</page>

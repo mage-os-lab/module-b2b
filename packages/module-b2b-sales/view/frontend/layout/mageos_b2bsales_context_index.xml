@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      layout="1column"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd"
+      cacheable="false">
+    <head>
+        <title>Buying Context</title>
+    </head>
+    <body>
+        <referenceContainer name="content">
+            <block class="MageOS\B2BSales\Block\Context\Selector"
+                   name="mageos.b2b.context.selector"
+                   template="MageOS_B2BSales::context/selector.phtml"/>
+        </referenceContainer>
+    </body>
+</page>
