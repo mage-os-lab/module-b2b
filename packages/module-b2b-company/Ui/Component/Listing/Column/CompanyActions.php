@@ -60,7 +60,7 @@ class CompanyActions extends Column
                 'label' => __('Close'),
                 'confirm' => [
                     'title' => __('Close "%1"', $item['name'] ?? $id),
-                    'message' => __('Close this company? Its members lose access and it can no longer place orders. Orders already placed are kept.'),
+                    'message' => __('Close this company? It can no longer place orders and is hidden from its buyers. Records and past orders are kept; you can approve it again later.'),
                 ],
                 'post' => true,
             ];

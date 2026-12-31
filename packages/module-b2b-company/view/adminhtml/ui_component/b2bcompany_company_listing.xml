@@ -52,7 +52,7 @@
             <action name="close">
                 <settings>
                     <confirm>
-                        <message translate="true">Close the selected companies? Their members lose access and they can no longer place orders. Orders already placed are kept.</message>
+                        <message translate="true">Close the selected companies? They can no longer place orders and are hidden from their buyers. Records and past orders are kept; you can approve them again later.</message>
                         <title translate="true">Close companies</title>
                     </confirm>
                     <url path="b2bcompany/company/massClose"/>

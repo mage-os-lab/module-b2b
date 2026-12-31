@@ -27,7 +27,7 @@ class CloseButton extends GenericButton implements ButtonProviderInterface
             // without it the helper does a GET and the action 404s.
             'on_click' => sprintf(
                 'deleteConfirm(\'%s\', \'%s\', {"data": {}})',
-                __('Close this company? Its members lose access and it can no longer place orders. Orders already placed are kept.'),
+                __('Close this company? It can no longer place orders and is hidden from its buyers. Records and past orders are kept; you can approve it again later.'),
                 $this->getCloseUrl()
             ),
             'sort_order' => 20,

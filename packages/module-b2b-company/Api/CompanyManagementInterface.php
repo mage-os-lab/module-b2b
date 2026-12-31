@@ -18,10 +18,12 @@ use MageOS\B2BCompany\Api\Data\CompanyInterface;
 interface CompanyManagementInterface
 {
     /**
-     * Close a company instead of deleting it: mark it {@see CompanyStatus::CLOSED},
-     * disable its members and deactivate its non-default units, so the company and
-     * every order placed for it stay on record. Idempotent — closing an already
-     * closed company is a no-op that still returns it.
+     * Close a company instead of deleting it: mark it {@see CompanyStatus::CLOSED}
+     * so it can no longer transact and drops out of the buyer-facing selectors,
+     * while the company and every order placed for it stay on record. Members and
+     * units are left untouched — closing those is a separate, deliberate action —
+     * so approving the company again restores it exactly as it was. Idempotent:
+     * closing an already closed company is a no-op that still returns it.
      *
      * @throws NoSuchEntityException if no company with that id exists.
      */
