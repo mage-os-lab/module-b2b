@@ -1,0 +1,26 @@
+<!--
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ */
+-->
+<!-- ko if: context() && context().options && context().options.length > 0 -->
+<form class="b2b-buying-context-switcher"
+      method="post"
+      data-bind="attr: {action: context().applyUrl}">
+    <input type="hidden" name="form_key" data-bind="value: formKey"/>
+    <label class="label" for="b2b-buying-context-select">
+        <span data-bind="i18n: 'Buying as'"></span>
+    </label>
+    <select id="b2b-buying-context-select"
+            name="company_id"
+            class="b2b-buying-context-switcher__select"
+            data-bind="options: context().options,
+                       optionsText: 'label',
+                       optionsValue: 'value',
+                       value: context().currentValue,
+                       valueAllowUnset: true,
+                       event: {change: onChange}">
+    </select>
+</form>
+<!-- /ko -->

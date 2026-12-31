@@ -12,5 +12,6 @@
          otherwise the header keeps showing the previous context's item count. -->
     <action name="b2b/context/apply">
         <section name="cart"/>
+        <section name="b2b-buying-context"/>
     </action>
 </config>

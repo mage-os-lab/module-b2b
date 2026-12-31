@@ -11,4 +11,13 @@
         <plugin name="mageos_b2b_load_selected_option_cart"
                 type="MageOS\B2BSales\Plugin\LoadSelectedOptionCart"/>
     </type>
+    <type name="Magento\Customer\CustomerData\SectionPoolInterface">
+        <arguments>
+            <argument name="sectionSourceMap" xsi:type="array">
+                <item name="b2b-buying-context" xsi:type="string">
+                    MageOS\B2BSales\Model\CustomerData\BuyingContextSection
+                </item>
+            </argument>
+        </arguments>
+    </type>
 </config>

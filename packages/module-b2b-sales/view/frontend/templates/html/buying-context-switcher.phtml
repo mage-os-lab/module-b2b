@@ -1,0 +1,31 @@
+<?php
+/**
+ * Copyright © Mage-OS. All rights reserved.
+ * See LICENSE for license details.
+ *
+ * FPC-safe bootstrap for the header buying-context switcher. The markup here is
+ * full-page cached; the per-customer options come from the b2b-buying-context
+ * customer-data section and are rendered by the knockout component below. For
+ * guests and non-members the section is empty, so nothing is shown.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ */
+?>
+<div id="b2b-buying-context-switcher"
+     class="b2b-buying-context-switcher-wrapper"
+     data-bind="scope: 'b2bBuyingContext'">
+    <!-- ko template: getTemplate() --><!-- /ko -->
+</div>
+<script type="text/x-magento-init">
+    {
+        "#b2b-buying-context-switcher": {
+            "Magento_Ui/js/core/app": {
+                "components": {
+                    "b2bBuyingContext": {
+                        "component": "MageOS_B2BSales/js/view/buying-context-switcher"
+                    }
+                }
+            }
+        }
+    }
+</script>
