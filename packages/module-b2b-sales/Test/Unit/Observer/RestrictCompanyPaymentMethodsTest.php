@@ -31,7 +31,7 @@ class RestrictCompanyPaymentMethodsTest extends TestCase
     public function testItDisablesAMethodNotInTheCompanyAllowList(): void
     {
         $this->paymentMethods->expects(self::once())->method('getAllowedMethodCodes')
-            ->with(7)->willReturn(['purchaseorder']);
+            ->with(7, null)->willReturn(['purchaseorder']);
 
         $result = new DataObject(['is_available' => true]);
         $this->observer->execute($this->event(companyId: 7, result: $result, methodCode: 'checkmo'));
@@ -42,7 +42,7 @@ class RestrictCompanyPaymentMethodsTest extends TestCase
     public function testItKeepsAMethodThatIsInTheAllowList(): void
     {
         $this->paymentMethods->expects(self::once())->method('getAllowedMethodCodes')
-            ->with(7)->willReturn(['purchaseorder', 'checkmo']);
+            ->with(7, null)->willReturn(['purchaseorder', 'checkmo']);
 
         $result = new DataObject(['is_available' => true]);
         $this->observer->execute($this->event(companyId: 7, result: $result, methodCode: 'checkmo'));
@@ -63,12 +63,23 @@ class RestrictCompanyPaymentMethodsTest extends TestCase
     public function testItDoesNotRestrictWhenTheCompanyHasNoAllowList(): void
     {
         $this->paymentMethods->expects(self::once())->method('getAllowedMethodCodes')
-            ->with(7)->willReturn([]);
+            ->with(7, null)->willReturn([]);
 
         $result = new DataObject(['is_available' => true]);
         $this->observer->execute($this->event(companyId: 7, result: $result, methodCode: 'checkmo'));
 
         self::assertTrue($result->getData('is_available'));
+    }
+
+    public function testItResolvesTheAllowListForTheCartUnit(): void
+    {
+        $this->paymentMethods->expects(self::once())->method('getAllowedMethodCodes')
+            ->with(7, 4)->willReturn(['banktransfer']);
+
+        $result = new DataObject(['is_available' => true]);
+        $this->observer->execute($this->event(companyId: 7, result: $result, methodCode: 'checkmo', unitId: 4));
+
+        self::assertFalse($result->getData('is_available'));
     }
 
     public function testItLeavesAnAlreadyUnavailableMethodAlone(): void
@@ -81,10 +92,16 @@ class RestrictCompanyPaymentMethodsTest extends TestCase
         self::assertFalse($result->getData('is_available'));
     }
 
-    private function event(int $companyId, DataObject $result, string $methodCode): Observer
+    private function event(int $companyId, DataObject $result, string $methodCode, ?int $unitId = null): Observer
     {
         $quote = $this->createStub(Quote::class);
-        $quote->method('getData')->willReturn($companyId === 0 ? null : $companyId);
+        $quote->method('getData')->willReturnCallback(
+            fn (string $key): mixed => match ($key) {
+                'company_id' => $companyId === 0 ? null : $companyId,
+                'company_unit_id' => $unitId,
+                default => null,
+            }
+        );
 
         $method = $this->createStub(MethodInterface::class);
         $method->method('getCode')->willReturn($methodCode);

@@ -116,6 +116,8 @@
     <table name="company_payment_method" resource="default" engine="innodb" comment="B2B Company allowed payment methods">
         <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" identity="true" comment="Entity ID"/>
         <column xsi:type="int" name="company_id" unsigned="true" nullable="false" comment="Company ID"/>
+        <column xsi:type="int" name="unit_id" unsigned="true" nullable="true"
+                comment="Unit the entry is scoped to (null = whole company)"/>
         <column xsi:type="varchar" name="method_code" length="64" nullable="false" comment="Payment method code, e.g. purchaseorder"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="entity_id"/>
@@ -123,8 +125,12 @@
         <constraint xsi:type="foreign" referenceId="COMPANY_PAYMENT_METHOD_COMPANY_ID_COMPANY_ENTITY_ID"
                     table="company_payment_method" column="company_id"
                     referenceTable="company" referenceColumn="entity_id" onDelete="CASCADE"/>
-        <constraint xsi:type="unique" referenceId="COMPANY_PAYMENT_METHOD_COMPANY_ID_METHOD_CODE">
+        <constraint xsi:type="foreign" referenceId="COMPANY_PAYMENT_METHOD_UNIT_ID_COMPANY_UNIT_UNIT_ID"
+                    table="company_payment_method" column="unit_id"
+                    referenceTable="company_unit" referenceColumn="unit_id" onDelete="CASCADE"/>
+        <constraint xsi:type="unique" referenceId="COMPANY_PAYMENT_METHOD_COMPANY_ID_UNIT_ID_METHOD_CODE">
             <column name="company_id"/>
+            <column name="unit_id"/>
             <column name="method_code"/>
         </constraint>
     </table>
