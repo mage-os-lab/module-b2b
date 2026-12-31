@@ -45,7 +45,8 @@
             "company_id": true,
             "name": true,
             "is_default": true,
-            "created_at": true
+            "created_at": true,
+            "is_active": true
         },
         "index": {
             "COMPANY_UNIT_COMPANY_ID": true
@@ -90,12 +91,15 @@
         "column": {
             "entity_id": true,
             "company_id": true,
-            "method_code": true
+            "method_code": true,
+            "unit_id": true
         },
         "constraint": {
             "PRIMARY": true,
             "COMPANY_PAYMENT_METHOD_COMPANY_ID_COMPANY_ENTITY_ID": true,
-            "COMPANY_PAYMENT_METHOD_COMPANY_ID_METHOD_CODE": true
+            "COMPANY_PAYMENT_METHOD_COMPANY_ID_METHOD_CODE": true,
+            "COMPANY_PAYMENT_METHOD_UNIT_ID_COMPANY_UNIT_UNIT_ID": true,
+            "COMPANY_PAYMENT_METHOD_COMPANY_ID_UNIT_ID_METHOD_CODE": true
         }
     }
 }

@@ -30,12 +30,12 @@ use MageOS\B2BCompany\Api\CompanyPaymentMethodManagementInterface;
 class RestrictCompanyPaymentMethods implements ObserverInterface
 {
     /**
-     * Allow-lists resolved this request, keyed by company id — the event fires
-     * once per method, so a checkout would otherwise re-query for each.
+     * Allow-lists resolved this request, keyed by "companyId:unitId" — the event
+     * fires once per method, so a checkout would otherwise re-query for each.
      *
-     * @var array<int, string[]>
+     * @var array<string, string[]>
      */
-    private array $allowedByCompany = [];
+    private array $allowed = [];
 
     public function __construct(
         private readonly CompanyPaymentMethodManagementInterface $paymentMethods
@@ -55,6 +55,7 @@ class RestrictCompanyPaymentMethods implements ObserverInterface
             // Personal cart: leave B2C payment methods alone.
             return;
         }
+        $unitId = $this->toIntOrNull($quote->getData('company_unit_id'));
 
         $result = $event->getData('result');
         $method = $event->getData('method_instance');
@@ -66,9 +67,9 @@ class RestrictCompanyPaymentMethods implements ObserverInterface
             return;
         }
 
-        $allowed = $this->allowedFor($companyId);
+        $allowed = $this->allowedFor($companyId, $unitId);
         if ($allowed === []) {
-            // No allow-list configured for this company: do not restrict.
+            // No allow-list configured for this context: do not restrict.
             return;
         }
 
@@ -80,9 +81,16 @@ class RestrictCompanyPaymentMethods implements ObserverInterface
     /**
      * @return string[]
      */
-    private function allowedFor(int $companyId): array
+    private function allowedFor(int $companyId, ?int $unitId): array
     {
-        return $this->allowedByCompany[$companyId]
-            ??= $this->paymentMethods->getAllowedMethodCodes($companyId);
+        $key = $companyId . ':' . ($unitId ?? 'null');
+
+        return $this->allowed[$key]
+            ??= $this->paymentMethods->getAllowedMethodCodes($companyId, $unitId);
+    }
+
+    private function toIntOrNull(mixed $value): ?int
+    {
+        return ($value === null || $value === '') ? null : (int) $value;
     }
 }
