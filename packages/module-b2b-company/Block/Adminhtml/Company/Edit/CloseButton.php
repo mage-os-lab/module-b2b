@@ -9,7 +9,7 @@ namespace MageOS\B2BCompany\Block\Adminhtml\Company\Edit;
 
 use Magento\Framework\View\Element\UiComponent\Control\ButtonProviderInterface;
 
-class DeleteButton extends GenericButton implements ButtonProviderInterface
+class CloseButton extends GenericButton implements ButtonProviderInterface
 {
     /**
      * @return array<string, mixed>
@@ -21,15 +21,19 @@ class DeleteButton extends GenericButton implements ButtonProviderInterface
         }
 
         return [
-            'label' => __('Delete Company'),
+            'label' => __('Close Company'),
             'class' => 'delete',
-            'on_click' => sprintf("deleteConfirm('%s', '%s');", __('Are you sure you want to delete this company?'), $this->getDeleteUrl()),
+            'on_click' => sprintf(
+                "deleteConfirm('%s', '%s');",
+                __('Close this company? Its members lose access and it can no longer place orders. Orders already placed are kept.'),
+                $this->getCloseUrl()
+            ),
             'sort_order' => 20,
         ];
     }
 
-    private function getDeleteUrl(): string
+    private function getCloseUrl(): string
     {
-        return $this->getUrl('*/*/delete', ['entity_id' => $this->getCompanyId()]);
+        return $this->getUrl('*/*/close', ['entity_id' => $this->getCompanyId()]);
     }
 }

@@ -16,12 +16,14 @@ class CompanyStatus
     public const APPROVED = 2;
     public const REJECTED = 3;
     public const BLOCKED = 4;
+    public const CLOSED = 5;
 
     private const LABELS = [
         self::PENDING => 'Pending',
         self::APPROVED => 'Approved',
         self::REJECTED => 'Rejected',
         self::BLOCKED => 'Blocked',
+        self::CLOSED => 'Closed',
     ];
 
     public static function toLabel(int $status): string

@@ -12,10 +12,10 @@ use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\ResultInterface;
 use Magento\Ui\Component\MassAction\Filter;
-use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
+use MageOS\B2BCompany\Api\CompanyManagementInterface;
 use MageOS\B2BCompany\Model\ResourceModel\Company\CollectionFactory;
 
-class MassDelete extends Action implements HttpPostActionInterface
+class MassClose extends Action implements HttpPostActionInterface
 {
     public const ADMIN_RESOURCE = 'MageOS_B2BCompany::company_manage';
 
@@ -23,7 +23,7 @@ class MassDelete extends Action implements HttpPostActionInterface
         Context $context,
         private readonly Filter $filter,
         private readonly CollectionFactory $collectionFactory,
-        private readonly CompanyRepositoryInterface $companyRepository
+        private readonly CompanyManagementInterface $companyManagement
     ) {
         parent::__construct($context);
     }
@@ -35,13 +35,13 @@ class MassDelete extends Action implements HttpPostActionInterface
 
         try {
             $collection = $this->filter->getCollection($this->collectionFactory->create());
-            $deleted = 0;
+            $closed = 0;
             foreach ($collection->getItems() as $company) {
-                $this->companyRepository->delete($company);
-                $deleted++;
+                $this->companyManagement->close((int) $company->getId());
+                $closed++;
             }
             $this->messageManager->addSuccessMessage(
-                __('A total of %1 company(ies) have been deleted.', $deleted)
+                __('A total of %1 company(ies) have been closed.', $closed)
             );
         } catch (\Exception $e) {
             $this->messageManager->addErrorMessage($e->getMessage());

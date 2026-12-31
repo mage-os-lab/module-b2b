@@ -13,12 +13,12 @@ use Magento\Framework\View\Element\UiComponentFactory;
 use Magento\Ui\Component\Listing\Columns\Column;
 
 /**
- * Per-row Edit / Delete links for the company grid.
+ * Per-row Edit / Close links for the company grid.
  */
 class CompanyActions extends Column
 {
     private const EDIT_URL = 'b2bcompany/company/edit';
-    private const DELETE_URL = 'b2bcompany/company/delete';
+    private const CLOSE_URL = 'b2bcompany/company/close';
 
     /**
      * @param array<string, mixed> $components
@@ -55,12 +55,12 @@ class CompanyActions extends Column
                 'href' => $this->urlBuilder->getUrl(self::EDIT_URL, ['entity_id' => $id]),
                 'label' => __('Edit'),
             ];
-            $item[$name]['delete'] = [
-                'href' => $this->urlBuilder->getUrl(self::DELETE_URL, ['entity_id' => $id]),
-                'label' => __('Delete'),
+            $item[$name]['close'] = [
+                'href' => $this->urlBuilder->getUrl(self::CLOSE_URL, ['entity_id' => $id]),
+                'label' => __('Close'),
                 'confirm' => [
-                    'title' => __('Delete "%1"', $item['name'] ?? $id),
-                    'message' => __('Are you sure you want to delete this company?'),
+                    'title' => __('Close "%1"', $item['name'] ?? $id),
+                    'message' => __('Close this company? Its members lose access and it can no longer place orders. Orders already placed are kept.'),
                 ],
                 'post' => true,
             ];

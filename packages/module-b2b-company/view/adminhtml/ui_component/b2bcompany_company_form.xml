@@ -17,7 +17,7 @@
     <settings>
         <buttons>
             <button name="back" class="MageOS\B2BCompany\Block\Adminhtml\Company\Edit\BackButton"/>
-            <button name="delete" class="MageOS\B2BCompany\Block\Adminhtml\Company\Edit\DeleteButton"/>
+            <button name="close" class="MageOS\B2BCompany\Block\Adminhtml\Company\Edit\CloseButton"/>
             <button name="save_and_continue" class="MageOS\B2BCompany\Block\Adminhtml\Company\Edit\SaveAndContinueButton"/>
             <button name="save" class="MageOS\B2BCompany\Block\Adminhtml\Company\Edit\SaveButton"/>
         </buttons>
