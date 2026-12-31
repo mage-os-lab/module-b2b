@@ -18,101 +18,83 @@ use Magento\GraphQl\Model\Query\ContextExtensionInterface;
 use Magento\GraphQl\Model\Query\ContextInterface;
 use Magento\Quote\Model\Quote;
 use Magento\Store\Api\Data\StoreInterface;
-use Magento\QuoteGraphQl\Model\Cart\GetCartForUser;
 use MageOS\B2BSales\Api\BuyingContextManagementInterface;
 use MageOS\B2BSales\Api\Data\BuyingContextInterface;
 use MageOS\B2BSalesGraphQl\Model\BuyingContextFormatter;
-use MageOS\B2BSalesGraphQl\Model\Resolver\SetBuyingContext;
+use MageOS\B2BSalesGraphQl\Model\Resolver\SelectBuyingContext;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class SetBuyingContextTest extends TestCase
+class SelectBuyingContextTest extends TestCase
 {
-    private GetCartForUser&MockObject $getCartForUser;
     private BuyingContextManagementInterface&MockObject $management;
-    private SetBuyingContext $resolver;
+    private SelectBuyingContext $resolver;
 
     protected function setUp(): void
     {
-        $this->getCartForUser = $this->createMock(GetCartForUser::class);
         $this->management = $this->createMock(BuyingContextManagementInterface::class);
 
         $formatter = $this->createStub(BuyingContextFormatter::class);
         $formatter->method('format')->willReturn(['is_personal' => false, 'company_id' => 7]);
 
-        $this->resolver = new SetBuyingContext($this->getCartForUser, $this->management, $formatter);
+        $this->resolver = new SelectBuyingContext($this->management, $formatter);
     }
 
     public function testItRejectsAGuest(): void
     {
-        $this->getCartForUser->expects(self::never())->method('execute');
-        $this->management->expects(self::never())->method('setContext');
+        $this->management->expects(self::never())->method('getCartForContext');
 
         $this->expectException(GraphQlAuthorizationException::class);
 
-        $this->resolve($this->context(isCustomer: false), ['cart_id' => 'abc', 'company_id' => 7]);
+        $this->resolve($this->context(isCustomer: false), ['company_id' => 7]);
     }
 
-    public function testItRequiresACartId(): void
-    {
-        $this->getCartForUser->expects(self::never())->method('execute');
-        $this->management->expects(self::never())->method('setContext');
-
-        $this->expectException(GraphQlInputException::class);
-
-        $this->resolve($this->context(isCustomer: true), ['company_id' => 7]);
-    }
-
-    public function testItSwitchesToACompanyContextAndReturnsTheRepricedCart(): void
+    public function testItOpensACompanyOptionCartAndReturnsIt(): void
     {
         $cart = $this->createStub(Quote::class);
-        $this->getCartForUser->expects(self::once())->method('execute')
-            ->with('mask123', 42, 1)->willReturn($cart);
-
-        $buyingContext = $this->createStub(BuyingContextInterface::class);
-        $this->management->expects(self::once())->method('setContext')
-            ->with($cart, 7, 3)->willReturn($buyingContext);
+        $this->management->expects(self::once())->method('getCartForContext')
+            ->with(42, 1, 7, 3)->willReturn($cart);
+        $this->management->expects(self::once())->method('getContext')
+            ->with($cart)->willReturn($this->createStub(BuyingContextInterface::class));
 
         $result = $this->resolve(
             $this->context(isCustomer: true, userId: 42, storeId: 1),
-            ['cart_id' => 'mask123', 'company_id' => 7, 'company_unit_id' => 3]
+            ['company_id' => 7, 'company_unit_id' => 3]
         );
 
         self::assertSame($cart, $result['cart']['model']);
         self::assertSame(['is_personal' => false, 'company_id' => 7], $result['buying_context']);
     }
 
-    public function testItSwitchesToPersonalWhenNoCompanyIsGiven(): void
+    public function testItOpensThePersonalCartWhenNoCompanyIsGiven(): void
     {
         $cart = $this->createStub(Quote::class);
-        $this->getCartForUser->expects(self::once())->method('execute')->willReturn($cart);
-        $this->management->expects(self::once())->method('setContext')
-            ->with($cart, null, null)->willReturn($this->createStub(BuyingContextInterface::class));
+        $this->management->expects(self::once())->method('getCartForContext')
+            ->with(42, 1, null, null)->willReturn($cart);
+        $this->management->method('getContext')->willReturn($this->createStub(BuyingContextInterface::class));
 
-        $this->resolve($this->context(isCustomer: true), ['cart_id' => 'mask123']);
+        $this->resolve($this->context(isCustomer: true, userId: 42, storeId: 1), []);
     }
 
     public function testItTranslatesADomainRejectionToAnInputException(): void
     {
-        $this->getCartForUser->expects(self::once())->method('execute')->willReturn($this->createStub(Quote::class));
-        $this->management->expects(self::once())->method('setContext')
+        $this->management->expects(self::once())->method('getCartForContext')
             ->willThrowException(new LocalizedException(__('You are not an active member of this company.')));
 
         $this->expectException(GraphQlInputException::class);
 
-        $this->resolve($this->context(isCustomer: true), ['cart_id' => 'mask123', 'company_id' => 7]);
+        $this->resolve($this->context(isCustomer: true), ['company_id' => 7]);
     }
 
     public function testItTranslatesAMissingEntityToNoSuchEntity(): void
     {
-        $this->getCartForUser->expects(self::once())->method('execute')->willReturn($this->createStub(Quote::class));
-        $this->management->expects(self::once())->method('setContext')
+        $this->management->expects(self::once())->method('getCartForContext')
             ->willThrowException(new NoSuchEntityException(__('No such company.')));
 
         $this->expectException(GraphQlNoSuchEntityException::class);
 
-        $this->resolve($this->context(isCustomer: true), ['cart_id' => 'mask123', 'company_id' => 99]);
+        $this->resolve($this->context(isCustomer: true), ['company_id' => 99]);
     }
 
     /**

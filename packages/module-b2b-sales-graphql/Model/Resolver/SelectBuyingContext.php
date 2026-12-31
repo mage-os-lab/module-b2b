@@ -15,21 +15,22 @@ use Magento\Framework\GraphQl\Exception\GraphQlInputException;
 use Magento\Framework\GraphQl\Exception\GraphQlNoSuchEntityException;
 use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
-use Magento\QuoteGraphQl\Model\Cart\GetCartForUser;
 use MageOS\B2BSales\Api\BuyingContextManagementInterface;
 use MageOS\B2BSalesGraphQl\Model\BuyingContextFormatter;
 
 /**
- * Customer mutation to switch a cart's buying context. The adapter is thin: it
- * enforces an authenticated customer and resolves the masked cart to one the
- * customer owns (GetCartForUser), then hands off to BuyingContextManagement,
- * which is the single source of truth for membership, unit and pricing rules.
- * Its domain errors are translated to the matching GraphQL error categories.
+ * Customer mutation that opens the cart for a buying option. The adapter is
+ * thin: it enforces an authenticated customer and resolves the store, then asks
+ * BuyingContextManagement for that option's cart (getCartForContext), which is
+ * the single source of truth for which cart an option owns, for the membership,
+ * unit and website rules, and for creating the cart when the customer has none.
+ * There is no cart_id in: the client sends the option, and the service returns
+ * the right cart (each option keeps its own — items never move between them).
+ * The service's domain errors are translated to the matching GraphQL categories.
  */
-class SetBuyingContext implements ResolverInterface
+class SelectBuyingContext implements ResolverInterface
 {
     public function __construct(
-        private readonly GetCartForUser $getCartForUser,
         private readonly BuyingContextManagementInterface $buyingContextManagement,
         private readonly BuyingContextFormatter $formatter
     ) {
@@ -48,30 +49,32 @@ class SetBuyingContext implements ResolverInterface
         $customerId = $this->requireCustomer($context);
 
         $input = $args['input'] ?? [];
-        $cartId = (string) ($input['cart_id'] ?? '');
-        if ($cartId === '') {
-            throw new GraphQlInputException(__('Required parameter "cart_id" is missing.'));
-        }
-
         $companyId = $this->nullableInt($input, 'company_id');
         $companyUnitId = $this->nullableInt($input, 'company_unit_id');
 
         $storeId = (int) $context->getExtensionAttributes()->getStore()->getId();
-        $cart = $this->getCartForUser->execute($cartId, $customerId, $storeId);
 
         try {
-            $buyingContext = $this->buyingContextManagement->setContext($cart, $companyId, $companyUnitId);
+            $cart = $this->buyingContextManagement->getCartForContext(
+                $customerId,
+                $storeId,
+                $companyId,
+                $companyUnitId
+            );
         } catch (NoSuchEntityException $e) {
             throw new GraphQlNoSuchEntityException(__($e->getMessage()), $e);
         } catch (LocalizedException $e) {
-            // Not a member, the unit is not the company's, or a guest cart asked
-            // to buy as a company — all "you may not buy as that" conditions.
+            // Not a member, the unit is not the company's or is closed, the
+            // company is not approved or sells elsewhere — all "you may not buy
+            // as that" conditions.
             throw new GraphQlInputException(__($e->getMessage()), $e);
         }
 
         return [
             'cart' => ['model' => $cart],
-            'buying_context' => $this->formatter->format($buyingContext),
+            'buying_context' => $this->formatter->format(
+                $this->buyingContextManagement->getContext($cart)
+            ),
         ];
     }
 
@@ -92,7 +95,7 @@ class SetBuyingContext implements ResolverInterface
         $extension = $context->getExtensionAttributes();
         if ($extension === null || $extension->getIsCustomer() === false) {
             throw new GraphQlAuthorizationException(
-                __('A buying context can only be set by a logged-in customer.')
+                __('A buying context can only be selected by a logged-in customer.')
             );
         }
 
