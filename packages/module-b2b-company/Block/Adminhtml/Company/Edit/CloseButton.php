@@ -23,8 +23,10 @@ class CloseButton extends GenericButton implements ButtonProviderInterface
         return [
             'label' => __('Close Company'),
             'class' => 'delete',
+            // Third arg makes deleteConfirm POST (the Close controller is POST-only);
+            // without it the helper does a GET and the action 404s.
             'on_click' => sprintf(
-                "deleteConfirm('%s', '%s');",
+                'deleteConfirm(\'%s\', \'%s\', {"data": {}})',
                 __('Close this company? Its members lose access and it can no longer place orders. Orders already placed are kept.'),
                 $this->getCloseUrl()
             ),
