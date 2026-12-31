@@ -34,6 +34,7 @@ class ExposeOrderCompanyAttributesTest extends TestCase
             ['company_unit_id', null, 3],
             ['company_member_id', null, 42],
             ['company_name', null, 'Acme Inc'],
+            ['company_unit_name', null, 'HQ'],
             ['payment_terms', null, 'net_30'],
         ]);
         $order->method('getExtensionAttributes')->willReturn(null);
@@ -44,6 +45,7 @@ class ExposeOrderCompanyAttributesTest extends TestCase
         $extension->expects(self::once())->method('setCompanyUnitId')->with(3);
         $extension->expects(self::once())->method('setCompanyMemberId')->with(42);
         $extension->expects(self::once())->method('setCompanyName')->with('Acme Inc');
+        $extension->expects(self::once())->method('setCompanyUnitName')->with('HQ');
         $extension->expects(self::once())->method('setPaymentTerms')->with('net_30');
 
         $order->expects(self::once())->method('setExtensionAttributes')->with($extension);
@@ -61,6 +63,7 @@ class ExposeOrderCompanyAttributesTest extends TestCase
         $this->extensionFactory->expects(self::once())->method('create')->willReturn($extension);
         $extension->expects(self::once())->method('setCompanyId')->with(null);
         $extension->expects(self::once())->method('setCompanyName')->with(null);
+        $extension->expects(self::once())->method('setCompanyUnitName')->with(null);
         $order->expects(self::once())->method('setExtensionAttributes')->with($extension);
 
         $this->plugin->afterGet($this->createStub(OrderRepositoryInterface::class), $order);

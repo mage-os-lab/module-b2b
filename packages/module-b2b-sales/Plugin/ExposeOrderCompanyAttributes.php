@@ -54,6 +54,9 @@ class ExposeOrderCompanyAttributes
         $companyName = $order->getData('company_name');
         $extension->setCompanyName($companyName !== null ? (string) $companyName : null);
 
+        $unitName = $order->getData('company_unit_name');
+        $extension->setCompanyUnitName($unitName !== null ? (string) $unitName : null);
+
         $paymentTerms = $order->getData('payment_terms');
         $extension->setPaymentTerms($paymentTerms !== null ? (string) $paymentTerms : null);
 

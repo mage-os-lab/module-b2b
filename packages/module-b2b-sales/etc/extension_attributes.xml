@@ -17,6 +17,7 @@
         <attribute code="company_unit_id" type="int"/>
         <attribute code="company_member_id" type="int"/>
         <attribute code="company_name" type="string"/>
+        <attribute code="company_unit_name" type="string"/>
         <attribute code="payment_terms" type="string"/>
     </extension_attributes>
 </config>

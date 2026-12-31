@@ -34,6 +34,8 @@
                 comment="B2B member who placed the order"/>
         <column xsi:type="varchar" name="company_name" length="255" nullable="true"
                 comment="Company name snapshot at placement"/>
+        <column xsi:type="varchar" name="company_unit_name" length="255" nullable="true"
+                comment="Company unit name snapshot at placement"/>
         <column xsi:type="varchar" name="payment_terms" length="32" nullable="true"
                 comment="Payment terms snapshot at placement, e.g. net_30"/>
         <index referenceId="B2B_SALES_ORDER_COMPANY_ID" indexType="btree">
