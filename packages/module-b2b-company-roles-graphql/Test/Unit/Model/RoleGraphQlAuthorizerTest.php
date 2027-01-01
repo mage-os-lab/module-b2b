@@ -40,7 +40,7 @@ class RoleGraphQlAuthorizerTest extends TestCase
         $permissions = $this->createMock(MemberPermissionResolverInterface::class);
         $permissions->expects(self::once())
             ->method('isAllowed')
-            ->with(42, 7, null, 'manage_roles')
+            ->with(42, 7, 'manage_roles')
             ->willReturn(true);
 
         (new RoleGraphQlAuthorizer($permissions))->assertCanManage(42, 7);

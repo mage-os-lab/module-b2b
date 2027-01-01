@@ -88,10 +88,10 @@ class SetCompanyCustomAttribute implements ResolverInterface
             );
         }
 
-        // Beyond the tier, a field may require a capability. Checked company-wide
-        // (no unit scope); base roles always apply, custom codes need the roles module.
+        // Beyond the tier, a field may require a capability; base roles always
+        // apply, custom codes need the roles module.
         $permission = $this->fieldVisibility->getRequiredPermission('company', $code);
-        if ($permission !== null && !$this->memberPermissions->isAllowed($customerId, $companyId, null, $permission)) {
+        if ($permission !== null && !$this->memberPermissions->isAllowed($customerId, $companyId, $permission)) {
             throw new GraphQlAuthorizationException(
                 __('You do not have the "%1" permission required to write "%2".', $permission, $code)
             );

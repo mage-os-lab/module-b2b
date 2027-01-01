@@ -96,6 +96,6 @@ class CompanyCustomAttributes implements ResolverInterface
             return true;
         }
 
-        return $this->memberPermissions->isAllowed($customerId, $companyId, null, $permission);
+        return $this->memberPermissions->isAllowed($customerId, $companyId, $permission);
     }
 }

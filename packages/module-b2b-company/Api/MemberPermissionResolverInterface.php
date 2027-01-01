@@ -27,13 +27,8 @@ interface MemberPermissionResolverInterface
     /**
      * @param int $customerId The native customer behind the membership.
      * @param int $companyId The company the capability is scoped to.
-     * @param int|null $unitId The unit the capability is scoped to, or null for the
-     *        whole company. Most-specific-wins: a member's per-unit role (once
-     *        CompanyStructure records one) overrides their company role; today a
-     *        member has one company-wide role, so this does not yet change the
-     *        answer.
      * @param string $permission The capability token, e.g. "manage_purchasing".
      * @return bool True only if the member is known to hold the capability.
      */
-    public function isAllowed(int $customerId, int $companyId, ?int $unitId, string $permission): bool;
+    public function isAllowed(int $customerId, int $companyId, string $permission): bool;
 }

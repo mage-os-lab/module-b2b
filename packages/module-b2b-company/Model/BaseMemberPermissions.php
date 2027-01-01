@@ -27,9 +27,9 @@ class BaseMemberPermissions implements MemberPermissionResolverInterface
     ) {
     }
 
-    public function isAllowed(int $customerId, int $companyId, ?int $unitId, string $permission): bool
+    public function isAllowed(int $customerId, int $companyId, string $permission): bool
     {
-        $roleCode = $this->activeMemberRole->forCustomer($customerId, $companyId, $unitId);
+        $roleCode = $this->activeMemberRole->forCustomer($customerId, $companyId);
         if ($roleCode === null || !$this->baseRolePermissions->appliesTo($roleCode)) {
             return false;
         }

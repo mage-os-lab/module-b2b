@@ -41,7 +41,7 @@ class MemberPermissionsTest extends TestCase
         // A base code is answered built-in: a company role row never overrides it.
         $this->roleRepository->expects(self::never())->method('getByCode');
 
-        self::assertTrue($this->resolver->isAllowed(42, 7, null, 'manage_roles'));
+        self::assertTrue($this->resolver->isAllowed(42, 7, 'manage_roles'));
     }
 
     public function testBuyerHoldsNoManagementCapabilityWithoutARoleLookup(): void
@@ -49,7 +49,7 @@ class MemberPermissionsTest extends TestCase
         $this->activeMemberRole->method('forCustomer')->willReturn(CompanyMemberInterface::ROLE_BUYER);
         $this->roleRepository->expects(self::never())->method('getByCode');
 
-        self::assertFalse($this->resolver->isAllowed(42, 7, null, 'manage_purchasing'));
+        self::assertFalse($this->resolver->isAllowed(42, 7, 'manage_purchasing'));
     }
 
     public function testACustomRoleGrantsATokenItHolds(): void
@@ -58,7 +58,7 @@ class MemberPermissionsTest extends TestCase
         $this->roleRepository->expects(self::once())->method('getByCode')
             ->with(7, 'approver')->willReturn($this->roleWith(['approve_order', 'manage_purchasing']));
 
-        self::assertTrue($this->resolver->isAllowed(42, 7, null, 'manage_purchasing'));
+        self::assertTrue($this->resolver->isAllowed(42, 7, 'manage_purchasing'));
     }
 
     public function testACustomRoleDeniesATokenItLacks(): void
@@ -66,7 +66,7 @@ class MemberPermissionsTest extends TestCase
         $this->activeMemberRole->method('forCustomer')->willReturn('approver');
         $this->roleRepository->expects(self::once())->method('getByCode')->willReturn($this->roleWith(['approve_order']));
 
-        self::assertFalse($this->resolver->isAllowed(42, 7, null, 'manage_purchasing'));
+        self::assertFalse($this->resolver->isAllowed(42, 7, 'manage_purchasing'));
     }
 
     public function testItDeniesWhenNoRoleIsDefinedForACustomCode(): void
@@ -74,7 +74,7 @@ class MemberPermissionsTest extends TestCase
         $this->activeMemberRole->method('forCustomer')->willReturn('approver');
         $this->roleRepository->expects(self::once())->method('getByCode')->willReturn(null);
 
-        self::assertFalse($this->resolver->isAllowed(42, 7, null, 'manage_purchasing'));
+        self::assertFalse($this->resolver->isAllowed(42, 7, 'manage_purchasing'));
     }
 
     public function testItDeniesWhenThereIsNoActiveMembership(): void
@@ -82,7 +82,7 @@ class MemberPermissionsTest extends TestCase
         $this->activeMemberRole->method('forCustomer')->willReturn(null);
         $this->roleRepository->expects(self::never())->method('getByCode');
 
-        self::assertFalse($this->resolver->isAllowed(42, 7, null, 'manage_purchasing'));
+        self::assertFalse($this->resolver->isAllowed(42, 7, 'manage_purchasing'));
     }
 
     /**

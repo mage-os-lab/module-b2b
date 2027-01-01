@@ -29,14 +29,10 @@ class ActiveMemberRole
 
     /**
      * The role code of the customer's active membership in the company, or null if
-     * they are not an active member.
-     *
-     * $unitId is the unit the question is scoped to. Most-specific-wins: once
-     * CompanyStructure records a member's per-unit role it will override the
-     * company role here; today a member holds one company-wide role, so the same
-     * code applies to every unit and $unitId does not yet change the result.
+     * they are not an active member. A member holds one company-wide role today;
+     * a per-unit dimension will be added when CompanyStructure records one.
      */
-    public function forCustomer(int $customerId, int $companyId, ?int $unitId): ?string
+    public function forCustomer(int $customerId, int $companyId): ?string
     {
         $criteria = $this->searchCriteriaBuilder
             ->addFilter(CompanyMemberInterface::CUSTOMER_ID, $customerId)

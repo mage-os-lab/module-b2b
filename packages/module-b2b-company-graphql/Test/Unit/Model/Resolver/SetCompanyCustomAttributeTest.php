@@ -79,7 +79,7 @@ class SetCompanyCustomAttributeTest extends TestCase
     {
         $this->memberRepository->expects(self::once())->method('getList')->willReturn($this->members(1));
         $this->memberPermissions->expects(self::once())->method('isAllowed')
-            ->with(42, 7, null, 'manage_purchasing')->willReturn(true);
+            ->with(42, 7, 'manage_purchasing')->willReturn(true);
 
         $extension = $this->createMock(CompanyExtensionInterface::class);
         $extension->expects(self::once())->method('setPoReference')->with('PO-NEW');
@@ -115,7 +115,7 @@ class SetCompanyCustomAttributeTest extends TestCase
         // Active member and writable tier, but the role lacks manage_purchasing.
         $this->memberRepository->expects(self::once())->method('getList')->willReturn($this->members(1));
         $this->memberPermissions->expects(self::once())->method('isAllowed')
-            ->with(42, 7, null, 'manage_purchasing')->willReturn(false);
+            ->with(42, 7, 'manage_purchasing')->willReturn(false);
         $this->companyRepository->expects(self::never())->method('get');
         $this->attributeWriter->expects(self::never())->method('write');
 

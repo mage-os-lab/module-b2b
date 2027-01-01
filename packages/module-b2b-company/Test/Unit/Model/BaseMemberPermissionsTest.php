@@ -19,24 +19,24 @@ class BaseMemberPermissionsTest extends TestCase
     {
         $resolver = $this->resolver(CompanyMemberInterface::ROLE_ADMIN);
 
-        self::assertTrue($resolver->isAllowed(42, 7, null, 'manage_roles'));
-        self::assertTrue($resolver->isAllowed(42, 7, 5, 'anything'));
+        self::assertTrue($resolver->isAllowed(42, 7, 'manage_roles'));
+        self::assertTrue($resolver->isAllowed(42, 7, 'anything'));
     }
 
     public function testBuyerHoldsNoManagementCapability(): void
     {
-        self::assertFalse($this->resolver(CompanyMemberInterface::ROLE_BUYER)->isAllowed(42, 7, null, 'manage_roles'));
+        self::assertFalse($this->resolver(CompanyMemberInterface::ROLE_BUYER)->isAllowed(42, 7, 'manage_roles'));
     }
 
     public function testANonMemberIsDenied(): void
     {
-        self::assertFalse($this->resolver(null)->isAllowed(42, 7, null, 'manage_roles'));
+        self::assertFalse($this->resolver(null)->isAllowed(42, 7, 'manage_roles'));
     }
 
     public function testACustomCodeIsDeniedWithoutTheRolesModule(): void
     {
         // Core does not understand custom codes; the roles module resolves those.
-        self::assertFalse($this->resolver('approver')->isAllowed(42, 7, null, 'approve_order'));
+        self::assertFalse($this->resolver('approver')->isAllowed(42, 7, 'approve_order'));
     }
 
     private function resolver(?string $roleCode): BaseMemberPermissions

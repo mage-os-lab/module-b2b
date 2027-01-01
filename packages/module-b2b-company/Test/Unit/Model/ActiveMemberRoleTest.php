@@ -38,14 +38,14 @@ class ActiveMemberRoleTest extends TestCase
         $member->method('getRoleCode')->willReturn('admin');
         $this->memberRepository->method('getList')->willReturn($this->results([$member]));
 
-        self::assertSame('admin', $this->resolver->forCustomer(42, 7, null));
+        self::assertSame('admin', $this->resolver->forCustomer(42, 7));
     }
 
     public function testItReturnsNullWhenThereIsNoActiveMembership(): void
     {
         $this->memberRepository->method('getList')->willReturn($this->results([]));
 
-        self::assertNull($this->resolver->forCustomer(42, 7, null));
+        self::assertNull($this->resolver->forCustomer(42, 7));
     }
 
     /**
