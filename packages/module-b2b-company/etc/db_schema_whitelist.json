@@ -28,7 +28,8 @@
             "invited_at": true,
             "role_code": true,
             "status": true,
-            "job_title": true
+            "job_title": true,
+            "invite_nonce": true
         },
         "index": {
             "COMPANY_MEMBER_CUSTOMER_ID": true

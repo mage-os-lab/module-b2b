@@ -10,6 +10,9 @@ namespace MageOS\B2BCompany\Model;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\Lock\LockManagerInterface;
+use Magento\Framework\Math\Random;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use MageOS\B2BCompany\Api\CompanyMemberManagementInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
@@ -19,6 +22,12 @@ use MageOS\B2BCompany\Model\Invite\InviteTokenManager;
 
 class CompanyMemberManagement implements CompanyMemberManagementInterface
 {
+    /** How long to wait for the per-address invite lock before giving up, seconds. */
+    private const LOCK_TIMEOUT = 10;
+
+    /** Hex length of the per-issue nonce (16 random bytes). */
+    private const NONCE_LENGTH = 32;
+
     /**
      * @param int $inviteLifetimeDays How long an invite link stays acceptable,
      *        in days; 0 disables expiry. Wired in di.xml.
@@ -30,6 +39,8 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
         private readonly DateTime $date,
         private readonly CustomerRepositoryInterface $customerRepository,
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
+        private readonly LockManagerInterface $lockManager,
+        private readonly Random $random,
         private readonly int $inviteLifetimeDays = 7
     ) {
     }
@@ -39,28 +50,36 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
         string $email,
         string $roleCode = CompanyMemberInterface::ROLE_BUYER
     ): CompanyMemberInterface {
-        // Re-inviting an address reuses its membership row instead of stacking a
-        // second one. Someone already active cannot be re-invited; anyone else
-        // (a pending or a disabled member) is re-issued on the same row.
-        $member = $this->findMembership($companyId, $email);
-        if ($member !== null && $member->getStatus() === MemberStatus::ACTIVE) {
+        // Serialize concurrent invites for the same address so the find-or-create
+        // below can't race two callers into two rows (there is no unique key on
+        // company_id + invite_email to fall back on).
+        $lock = $this->inviteLockName($companyId, $email);
+        if (!$this->lockManager->lock($lock, self::LOCK_TIMEOUT)) {
             throw new LocalizedException(
-                __('%1 is already an active member of this company.', $email)
+                __('Another invitation for %1 is already being processed. Please try again.', $email)
             );
         }
-        if ($member === null) {
-            $member = $this->memberFactory->create();
-            $member->setCompanyId($companyId)->setInviteEmail($email);
+
+        try {
+            // Re-inviting an address reuses its membership row instead of stacking
+            // a second one. Someone already active — matched by the invited email
+            // OR by the customer account that owns it — cannot be re-invited;
+            // anyone else (pending or disabled) is re-issued on the same row.
+            $member = $this->resolveReusableMember($companyId, $email);
+
+            // A fresh nonce on every (re-)issue rotates the signed link — even a
+            // resend within the same second, which invited_at (second resolution)
+            // alone would not change. Re-stamping invited_at also restarts the
+            // expiry clock and invalidates any older link.
+            $member->setRoleCode($roleCode)
+                ->setStatus(MemberStatus::INVITED)
+                ->setInvitedAt($this->date->gmtDate())
+                ->setInviteNonce($this->random->getRandomString(self::NONCE_LENGTH));
+
+            return $this->memberRepository->save($member);
+        } finally {
+            $this->lockManager->unlock($lock);
         }
-
-        // Re-stamp invited_at on every (re-)issue: the token is signed over it, so
-        // this rotates the link — invalidating any older one — and restarts the
-        // expiry clock.
-        $member->setRoleCode($roleCode)
-            ->setStatus(MemberStatus::INVITED)
-            ->setInvitedAt($this->date->gmtDate());
-
-        return $this->memberRepository->save($member);
     }
 
     public function generateInviteToken(CompanyMemberInterface $member): string
@@ -102,21 +121,106 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
     }
 
     /**
-     * The company's membership for an email address, or null if there is none.
-     * The invite_email column keeps its value after acceptance, so this also
-     * finds a member who has already joined. Matching is case-insensitive by the
-     * column's collation.
+     * Pick the row a (re-)invite should write to, refusing if the address is
+     * already active. Considers every membership that matches the address — by
+     * invite_email and by the customer account that owns it — not just the first,
+     * so a stale pending row can't hide an active one, and an active member
+     * linked only by customer_id (no invite_email) is still caught.
+     *
+     * @throws LocalizedException if any match is an active member.
      */
-    private function findMembership(int $companyId, string $email): ?CompanyMemberInterface
+    private function resolveReusableMember(int $companyId, string $email): CompanyMemberInterface
+    {
+        $reusable = null;
+        foreach ($this->collectMemberships($companyId, $email) as $member) {
+            if ($member->getStatus() === MemberStatus::ACTIVE) {
+                throw new LocalizedException(
+                    __('%1 is already an active member of this company.', $email)
+                );
+            }
+            // Prefer a row already bound to the customer: accepting it updates that
+            // one row, so it can't collide with the existing (company, customer)
+            // membership the way a second, email-only row would.
+            if ($reusable === null || $member->getCustomerId() !== null) {
+                $reusable = $member;
+            }
+        }
+
+        if ($reusable !== null) {
+            return $reusable->setInviteEmail($email);
+        }
+
+        $member = $this->memberFactory->create();
+        return $member->setCompanyId($companyId)->setInviteEmail($email);
+    }
+
+    /**
+     * Every membership in the company that the address resolves to: rows whose
+     * invite_email matches (kept after acceptance, case-insensitive by collation)
+     * plus the row of the customer account that owns the address, if one exists.
+     * De-duplicated by member id.
+     *
+     * @return CompanyMemberInterface[]
+     */
+    private function collectMemberships(int $companyId, string $email): array
+    {
+        $matches = [];
+        foreach ($this->membersMatching($companyId, CompanyMemberInterface::INVITE_EMAIL, $email) as $member) {
+            $matches[(int) $member->getMemberId()] = $member;
+        }
+
+        $customerId = $this->customerIdForEmail($email);
+        if ($customerId !== null) {
+            $byCustomer = $this->membersMatching(
+                $companyId,
+                CompanyMemberInterface::CUSTOMER_ID,
+                (string) $customerId
+            );
+            foreach ($byCustomer as $member) {
+                $matches[(int) $member->getMemberId()] = $member;
+            }
+        }
+
+        return array_values($matches);
+    }
+
+    /**
+     * @return CompanyMemberInterface[]
+     */
+    private function membersMatching(int $companyId, string $field, string $value): array
     {
         $criteria = $this->searchCriteriaBuilder
             ->addFilter(CompanyMemberInterface::COMPANY_ID, $companyId)
-            ->addFilter(CompanyMemberInterface::INVITE_EMAIL, $email)
+            ->addFilter($field, $value)
             ->create();
 
-        $items = $this->memberRepository->getList($criteria)->getItems();
+        return $this->memberRepository->getList($criteria)->getItems();
+    }
 
-        return $items === [] ? null : reset($items);
+    /**
+     * The id of the customer account that owns the address, or null if there is
+     * none resolvable — in which case there can be no customer-linked membership
+     * to collide with.
+     */
+    private function customerIdForEmail(string $email): ?int
+    {
+        try {
+            return (int) $this->customerRepository->get($email)->getId();
+        } catch (NoSuchEntityException | LocalizedException) {
+            return null;
+        }
+    }
+
+    /**
+     * Stable, length-bounded lock name for one company + address. The address is
+     * hashed (case-folded) so it can't leak into lock storage; the hash is
+     * truncated to keep the whole name well under the lock backend's 64-char
+     * limit once its own prefix is added. A rare truncated-hash collision only
+     * makes two different addresses serialize briefly — harmless.
+     */
+    private function inviteLockName(int $companyId, string $email): string
+    {
+        return 'b2b_invite_' . $companyId . '_' . substr(hash('sha256', strtolower(trim($email))), 0, 16);
     }
 
     private function isExpired(CompanyMemberInterface $member): bool

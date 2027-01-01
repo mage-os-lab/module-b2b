@@ -44,6 +44,8 @@
         <column xsi:type="smallint" name="status" unsigned="true" nullable="false" default="1"
                 comment="1 invited, 2 active, 3 disabled (never deleted)"/>
         <column xsi:type="varchar" name="job_title" length="255" nullable="true" comment="Job title"/>
+        <column xsi:type="varchar" name="invite_nonce" length="64" nullable="true"
+                comment="Per-issue random folded into the invite token so every reissue rotates the link"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="member_id"/>
         </constraint>

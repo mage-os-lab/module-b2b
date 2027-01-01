@@ -99,6 +99,29 @@ an optional `permission` names a capability the member must hold.
 [#8]: https://github.com/mage-os-lab/module-b2b/issues/8
 [#10]: https://github.com/mage-os-lab/module-b2b/pull/10
 
+## Upgrade notes
+
+### Unreleased
+
+- **Member invitations now rotate their link on every (re)issue.** A new
+  `invite_nonce` column on `company_member` is folded into the signed invite
+  token, so re-sending an invite always produces a new link — even a resend
+  within the same second, which the (second-resolution) `invited_at` alone did
+  not change. `setup:upgrade` adds the column (additive, nullable).
+
+  **Action required:** invitations issued *before* this upgrade have no nonce, so
+  their tokens no longer verify and the links stop working. Re-send any
+  outstanding invitations after upgrading.
+
+- **`CompanyMemberInterface` gained `getInviteNonce(): ?string` /
+  `setInviteNonce(?string)`.** If you implement this `@api` interface directly
+  (rather than extending the shipped `CompanyMember` model), add the two methods.
+
+- `invite()` now refuses an address that is already an active member whether it
+  is matched by the invited email *or* by the customer account that owns it, and
+  serializes concurrent invites for the same address under a lock, so re-invites
+  no longer risk a duplicate-membership save failure.
+
 ## Tests
 
 Unit tests live in `Test/Unit`. Run them through the store's PHPUnit:

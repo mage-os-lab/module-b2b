@@ -104,6 +104,17 @@ class CompanyMember extends AbstractExtensibleModel implements CompanyMemberInte
         return $this->setData(self::JOB_TITLE, $jobTitle);
     }
 
+    public function getInviteNonce(): ?string
+    {
+        $value = $this->getData(self::INVITE_NONCE);
+        return $value === null ? null : (string) $value;
+    }
+
+    public function setInviteNonce(?string $inviteNonce): CompanyMemberInterface
+    {
+        return $this->setData(self::INVITE_NONCE, $inviteNonce);
+    }
+
     public function getExtensionAttributes(): ?CompanyMemberExtensionInterface
     {
         return $this->_getExtensionAttributes();

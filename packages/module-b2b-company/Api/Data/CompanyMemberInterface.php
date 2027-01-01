@@ -26,6 +26,7 @@ interface CompanyMemberInterface extends \Magento\Framework\Api\ExtensibleDataIn
     public const ROLE_CODE = 'role_code';
     public const STATUS = 'status';
     public const JOB_TITLE = 'job_title';
+    public const INVITE_NONCE = 'invite_nonce';
 
     public const ROLE_ADMIN = 'admin';
     public const ROLE_BUYER = 'buyer';
@@ -61,6 +62,15 @@ interface CompanyMemberInterface extends \Magento\Framework\Api\ExtensibleDataIn
     public function getJobTitle(): ?string;
 
     public function setJobTitle(?string $jobTitle): self;
+
+    /**
+     * Per-issue random that is folded into the invite token, so every reissue
+     * rotates the acceptance link. Null for rows created before this field
+     * existed.
+     */
+    public function getInviteNonce(): ?string;
+
+    public function setInviteNonce(?string $inviteNonce): self;
 
     /**
      * @return \MageOS\B2BCompany\Api\Data\CompanyMemberExtensionInterface|null

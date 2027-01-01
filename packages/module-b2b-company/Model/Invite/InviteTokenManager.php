@@ -48,6 +48,7 @@ class InviteTokenManager
             $member->getCompanyId(),
             (string) $member->getInviteEmail(),
             (string) $member->getInvitedAt(),
+            (string) $member->getInviteNonce(),
         ];
     }
 
