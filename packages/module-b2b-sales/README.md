@@ -75,6 +75,25 @@ bin/magento module:enable MageOS_B2BSales
 bin/magento setup:upgrade
 ```
 
+## Upgrade notes
+
+### Upgrade the Company core alongside this package
+
+The payment-terms snapshot reads the buying unit's terms through
+`CompanyUnitInterface::getPaymentTerms()`, added to the Company core in the same
+release, so `mage-os/module-b2b-company` and `mage-os/module-b2b-sales` must move
+together:
+
+- An **older Sales** package does not read the unit's terms, so a Purchase Order
+  snapshots the company-wide terms even when the unit overrides them (e.g. NET45
+  instead of the unit's NET15).
+- `getPaymentTerms()` / `setPaymentTerms()` are an `@api` addition to
+  `CompanyUnitInterface`. A **custom implementation** of that interface (rather
+  than the shipped `CompanyUnit` model) must add the two methods or it will fail
+  to load under the new Sales package.
+
+Run a single `composer update mage-os/module-b2b-*` so both upgrade at once.
+
 ## Tests
 
 Unit tests live in `Test/Unit`; run them through the store's PHPUnit.
