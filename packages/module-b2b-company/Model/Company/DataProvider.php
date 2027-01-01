@@ -36,6 +36,16 @@ class DataProvider extends AbstractDataProvider
     public const UNIT_FIELD_PREFIX = 'unit_payment_method_';
 
     /**
+     * Hidden field carrying the comma-separated ids of the units the form is
+     * presenting. Shared with the Save controller so it only writes the units
+     * that were actually on the form — a unit activated after the form loaded
+     * (so it has no field here) keeps its own allow-list instead of being
+     * cleared. Lives in the always-open "general" fieldset so it is always
+     * submitted, unlike the collapsible per-unit fields.
+     */
+    public const UNIT_FIELDS_MARKER = 'unit_payment_methods_present';
+
+    /**
      * @var array<int, array<string, mixed>>|null
      */
     private ?array $loadedData = null;
@@ -86,10 +96,13 @@ class DataProvider extends AbstractDataProvider
             $data = $company->getData();
             $data['payment_methods'] = $this->paymentMethods->getConfiguredMethodCodes($companyId);
 
+            $unitIds = [];
             foreach ($this->unitManagement->getUnits($companyId) as $unit) {
                 $unitId = (int) $unit->getUnitId();
+                $unitIds[] = $unitId;
                 $data[self::unitField($unitId)] = $this->paymentMethods->getConfiguredMethodCodes($companyId, $unitId);
             }
+            $data[self::UNIT_FIELDS_MARKER] = implode(',', $unitIds);
 
             $this->loadedData[$companyId] = $data;
         }

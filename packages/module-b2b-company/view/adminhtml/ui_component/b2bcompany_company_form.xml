@@ -48,6 +48,17 @@
                 <dataType>number</dataType>
             </settings>
         </field>
+        <!--
+            Records which units the form presented per-unit payment fields for, so
+            Save writes only those and preserves any unit activated after the form
+            loaded. Kept here in the always-open fieldset (not the collapsible
+            per-unit one) so it is always submitted. Populated by the DataProvider.
+        -->
+        <field name="unit_payment_methods_present" formElement="hidden">
+            <settings>
+                <dataType>text</dataType>
+            </settings>
+        </field>
         <field name="name" formElement="input" sortOrder="10">
             <settings>
                 <dataType>text</dataType>

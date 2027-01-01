@@ -48,6 +48,8 @@ class DataProviderTest extends TestCase
                 'payment_methods' => ['checkmo'],
                 'unit_payment_method_4' => ['banktransfer'],
                 'unit_payment_method_5' => [],
+                // Marker: the units the form is presenting, so Save only writes these.
+                'unit_payment_methods_present' => '4,5',
             ],
         ], $provider->getData());
     }

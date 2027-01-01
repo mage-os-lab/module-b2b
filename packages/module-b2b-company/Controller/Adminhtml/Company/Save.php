@@ -85,7 +85,7 @@ class Save extends Action implements HttpPostActionInterface
      */
     private function normalize(array $data): array
     {
-        unset($data['form_key'], $data['payment_methods']);
+        unset($data['form_key'], $data['payment_methods'], $data[DataProvider::UNIT_FIELDS_MARKER]);
 
         // The per-unit allow-list fields are generated, not company columns.
         foreach (array_keys($data) as $key) {
@@ -108,19 +108,50 @@ class Save extends Action implements HttpPostActionInterface
     }
 
     /**
-     * Persist each unit's own allow-list. Driven by the company's current units,
-     * not the posted keys, so a unit whose multiselect was cleared (multiselects
-     * drop out of the POST when empty) has its list cleared too.
+     * Persist each unit's own allow-list, but only for the units the form showed
+     * (per its {@see DataProvider::UNIT_FIELDS_MARKER}). A unit on the form whose
+     * multiselect came back empty is cleared deliberately; a unit that was never
+     * on the form — e.g. activated after the form loaded — is left untouched, so
+     * an unrelated company save cannot wipe its restriction. Intersected with the
+     * company's current units so a tampered marker cannot reach another company.
      *
      * @param array<string, mixed> $data
      */
     private function saveUnitMethodCodes(int $companyId, array $data): void
     {
+        $unitsOnForm = $this->submittedUnitIds($data);
+        if ($unitsOnForm === []) {
+            // No per-unit fields were part of this submission (a new company, or a
+            // form from before this field existed): leave every unit's list alone.
+            return;
+        }
+
         foreach ($this->unitManagement->getUnits($companyId) as $unit) {
             $unitId = (int) $unit->getUnitId();
+            if (!in_array($unitId, $unitsOnForm, true)) {
+                continue;
+            }
             $codes = $this->methodCodes($data, DataProvider::unitField($unitId));
             $this->paymentMethods->setAllowedMethodCodes($companyId, $codes, $unitId);
         }
+    }
+
+    /**
+     * The unit ids the form presented per-unit fields for, from the marker field.
+     *
+     * @param array<string, mixed> $data
+     * @return int[]
+     */
+    private function submittedUnitIds(array $data): array
+    {
+        $marker = $data[DataProvider::UNIT_FIELDS_MARKER] ?? '';
+        if (!is_string($marker) || $marker === '') {
+            return [];
+        }
+
+        $ids = array_map('intval', explode(',', $marker));
+
+        return array_values(array_filter($ids, static fn (int $id): bool => $id > 0));
     }
 
     /**
