@@ -14,6 +14,7 @@ use Magento\Framework\GraphQl\Exception\GraphQlInputException;
 use Magento\Framework\GraphQl\Exception\GraphQlNoSuchEntityException;
 use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
+use MageOS\B2BCompany\Model\BaseRolePermissions;
 use MageOS\B2BCompanyRoles\Api\CompanyRoleRepositoryInterface;
 use MageOS\B2BCompanyRolesGraphQl\Model\CompanyRoleFormatter;
 use MageOS\B2BCompanyRolesGraphQl\Model\ResourceValidator;
@@ -30,7 +31,8 @@ class UpdateCompanyRole implements ResolverInterface
         private readonly RoleGraphQlAuthorizer $authorizer,
         private readonly CompanyRoleRepositoryInterface $roleRepository,
         private readonly ResourceValidator $resourceValidator,
-        private readonly CompanyRoleFormatter $formatter
+        private readonly CompanyRoleFormatter $formatter,
+        private readonly BaseRolePermissions $baseRolePermissions
     ) {
     }
 
@@ -68,6 +70,12 @@ class UpdateCompanyRole implements ResolverInterface
             $code = trim((string) $input['code']);
             if ($code === '') {
                 throw new GraphQlInputException(__('code cannot be empty.'));
+            }
+
+            if ($this->baseRolePermissions->appliesTo($code)) {
+                throw new GraphQlInputException(
+                    __('The code "%1" is reserved for a built-in role and cannot be used for a custom role.', $code)
+                );
             }
 
             $existing = $this->roleRepository->getByCode($companyId, $code);

@@ -10,6 +10,10 @@ their own capability sets (the base codes keep their fixed permissions).
   **template roles** (null company) the key leaves unconstrained.
 - A `CapabilityRegistry` of declared tokens; a role may only grant declared
   capabilities (enforced on admin save and over GraphQL).
+- The base codes `admin`/`buyer` are **reserved**: a custom role may not use one
+  (rejected on admin save and over GraphQL), since their permissions are built in
+  and a role row could not change them — it would only advertise a grant the
+  resolver ignores. `setup:upgrade` removes any such rows left by earlier builds.
 - Admin UI (ACL-gated) to manage roles and their capabilities.
 - Overrides `MemberPermissionResolverInterface` so capability checks resolve
   from the member's role.

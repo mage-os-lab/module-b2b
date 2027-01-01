@@ -12,6 +12,7 @@ use Magento\Framework\GraphQl\Exception\GraphQlAuthorizationException;
 use Magento\Framework\GraphQl\Exception\GraphQlInputException;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use Magento\GraphQl\Model\Query\ContextInterface;
+use MageOS\B2BCompany\Model\BaseRolePermissions;
 use MageOS\B2BCompanyRoles\Api\CompanyRoleRepositoryInterface;
 use MageOS\B2BCompanyRoles\Api\Data\CompanyRoleInterface;
 use MageOS\B2BCompanyRoles\Model\CapabilityRegistry;
@@ -42,7 +43,8 @@ class UpdateCompanyRoleTest extends TestCase
             new ResourceValidator(new CapabilityRegistry([
                 'Purchasing' => ['manage_purchasing' => 'Manage purchasing'],
             ])),
-            new CompanyRoleFormatter()
+            new CompanyRoleFormatter(),
+            new BaseRolePermissions()
         );
     }
 
@@ -51,7 +53,7 @@ class UpdateCompanyRoleTest extends TestCase
         $role = $this->createMock(CompanyRoleInterface::class);
         $role->method('getRoleId')->willReturn(5);
         $role->method('getCompanyId')->willReturn(7);
-        $role->method('getCode')->willReturn('buyer');
+        $role->method('getCode')->willReturn('approver');
         $role->method('getName')->willReturn('Renamed');
         $role->method('getResources')->willReturn([]);
         $role->expects(self::once())->method('setName')->with('Renamed')->willReturnSelf();
@@ -63,7 +65,7 @@ class UpdateCompanyRoleTest extends TestCase
         $result = $this->resolve(['id' => 5, 'name' => 'Renamed']);
 
         self::assertSame(
-            ['id' => 5, 'code' => 'buyer', 'name' => 'Renamed', 'resources' => []],
+            ['id' => 5, 'code' => 'approver', 'name' => 'Renamed', 'resources' => []],
             $result
         );
     }
@@ -88,7 +90,21 @@ class UpdateCompanyRoleTest extends TestCase
 
         $other = $this->createStub(CompanyRoleInterface::class);
         $other->method('getRoleId')->willReturn(9);
-        $this->roleRepository->method('getByCode')->with(7, 'admin')->willReturn($other);
+        $this->roleRepository->method('getByCode')->with(7, 'approver')->willReturn($other);
+        $this->roleRepository->expects(self::never())->method('save');
+
+        $this->expectException(GraphQlInputException::class);
+
+        $this->resolve(['id' => 5, 'code' => 'approver']);
+    }
+
+    public function testItRejectsRenamingToAReservedBaseCode(): void
+    {
+        // Renaming a custom role onto a base code would shadow the built-in role.
+        $this->roleRepository->method('get')->willReturn(
+            $this->roleStub(companyId: 7)
+        );
+        $this->roleRepository->expects(self::never())->method('getByCode');
         $this->roleRepository->expects(self::never())->method('save');
 
         $this->expectException(GraphQlInputException::class);
