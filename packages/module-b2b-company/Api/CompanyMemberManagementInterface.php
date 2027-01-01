@@ -20,8 +20,14 @@ use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
 interface CompanyMemberManagementInterface
 {
     /**
-     * Create an INVITED membership for an email address not yet tied to a customer.
+     * Invite an email address into the company as an INVITED membership.
      *
+     * Idempotent per address: re-inviting reuses the existing membership row and
+     * re-issues it (which rotates the acceptance link and restarts its expiry)
+     * rather than creating a second row. An address that is already an active
+     * member cannot be re-invited.
+     *
+     * @throws LocalizedException When the address is already an active member.
      * @throws CouldNotSaveException
      */
     public function invite(
@@ -36,10 +42,12 @@ interface CompanyMemberManagementInterface
     public function generateInviteToken(CompanyMemberInterface $member): string;
 
     /**
-     * Bind a customer to an invited membership once the token checks out.
+     * Bind a customer to an invited membership once the token checks out, the
+     * link has not expired, and the customer owns the invited address.
      *
      * @throws NoSuchEntityException
-     * @throws LocalizedException
+     * @throws LocalizedException When the token is invalid, the link has expired,
+     *         or the customer's email does not match the invited address.
      * @throws CouldNotSaveException
      */
     public function acceptInvite(int $memberId, string $token, int $customerId): CompanyMemberInterface;

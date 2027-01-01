@@ -7,7 +7,11 @@ addresses**, with an admin UI and an HMAC-signed member invite/accept flow.
   extensible entities (`ExtensibleDataInterface`) with repositories.
 - Admin grids and forms for companies and members (ACL-gated).
 - Member invite: an admin invites an email, the invitee gets a signed link and
-  binds their customer account on accept.
+  binds their customer account on accept. Inviting is idempotent per address —
+  re-inviting reuses the same membership row and re-issues it (rotating the link
+  and restarting the clock) rather than stacking duplicates, and an already-active
+  member cannot be re-invited. Links expire after a configurable lifetime
+  (`CompanyMemberManagement`'s `inviteLifetimeDays`, default 7; 0 disables expiry).
 - Payment-method allow-list: the company form's **Allowed Payment Methods** field
   limits checkout (when buying as the company) to the chosen methods; empty means
   no restriction. `CompanyPaymentMethodManagementInterface` resolves it
