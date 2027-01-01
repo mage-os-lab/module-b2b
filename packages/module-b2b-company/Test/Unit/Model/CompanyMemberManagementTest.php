@@ -12,12 +12,16 @@ use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\Api\SearchCriteriaInterface;
 use Magento\Framework\Api\SearchResultsInterface;
+use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Lock\LockManagerInterface;
 use Magento\Framework\Math\Random;
 use Magento\Framework\Stdlib\DateTime\DateTime;
+use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
+use MageOS\B2BCompany\Api\Data\CompanyInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterfaceFactory;
 use MageOS\B2BCompany\Model\CompanyMemberManagement;
@@ -28,12 +32,13 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Covers the membership lifecycle: invite() refuses an address that is already
- * active — matched by its email OR by the customer account that owns it, across
- * every matching row — reuses one row per address under a per-address lock, and
- * rotates the link on every issue; acceptInvite()'s valid token is necessary but
- * not sufficient — the link must be unexpired and the signed-in customer must own
- * the invited address.
+ * Covers the membership lifecycle. invite() decides "already a member" from the
+ * customer account that currently owns the address (resolved on the company's
+ * website), not from a stored invite_email snapshot; reuses one row per address
+ * under a per-address lock; refuses to run inside a caller's transaction (where
+ * the lock could not cover the commit); and rotates the link on every issue.
+ * acceptInvite()'s valid token is necessary but not sufficient — the link must be
+ * unexpired and the signed-in customer must own the invited address.
  */
 class CompanyMemberManagementTest extends TestCase
 {
@@ -62,7 +67,7 @@ class CompanyMemberManagementTest extends TestCase
         $this->searchCriteriaBuilder->method('create')
             ->willReturn($this->createStub(SearchCriteriaInterface::class));
 
-        $this->subject = $this->newSubject($this->grantingLock(), $this->fixedNonce());
+        $this->subject = $this->newSubject();
     }
 
     public function testInvitingANewAddressCreatesAPendingMembership(): void
@@ -84,28 +89,25 @@ class CompanyMemberManagementTest extends TestCase
         self::assertSame($member, $this->subject->invite(7, 'new@corp.test'));
     }
 
-    public function testReInvitingReusesTheExistingRowAndReissuesIt(): void
+    public function testReInvitingAPendingAddressReusesItsRow(): void
     {
-        $existing = $this->invitedMember('pending@corp.test');
+        $existing = $this->pendingMember('pending@corp.test');
         $existing->expects(self::once())->method('setRoleCode')->with('admin')->willReturnSelf();
         $existing->expects(self::once())->method('setStatus')->with(MemberStatus::INVITED)->willReturnSelf();
         $existing->expects(self::once())->method('setInvitedAt')->with(self::NOW)->willReturnSelf();
 
         $this->memberRepository->method('getList')->willReturn($this->members([$existing]));
         $this->noCustomerFor();
-        // The row is reused, never a second one created.
         $this->memberFactory->expects(self::never())->method('create');
         $this->memberRepository->expects(self::once())->method('save')->with($existing)->willReturn($existing);
 
         self::assertSame($existing, $this->subject->invite(7, 'pending@corp.test', 'admin'));
     }
 
-    public function testAnActiveMemberCannotBeReInvited(): void
+    public function testTheAddressOwnerBeingAnActiveMemberIsRefused(): void
     {
-        $active = $this->activeMember(1);
-
-        $this->memberRepository->method('getList')->willReturn($this->members([$active]));
-        $this->noCustomerFor();
+        $this->customerFor('joined@corp.test', 42);
+        $this->memberRepository->method('getList')->willReturn($this->members([$this->activeMember(1, 42)]));
         $this->memberFactory->expects(self::never())->method('create');
         $this->memberRepository->expects(self::never())->method('save');
 
@@ -115,77 +117,76 @@ class CompanyMemberManagementTest extends TestCase
         $this->subject->invite(7, 'joined@corp.test');
     }
 
-    public function testAnActiveMemberLinkedByCustomerIdWithNoInviteEmailCannotBeReInvited(): void
+    public function testActiveMembershipIsResolvedOnTheCompanyWebsiteNotByInviteEmail(): void
     {
-        // The address matches no invite_email row, but the customer who owns it is
-        // already an active member (joined without an invite email). The email
-        // query returns nothing; the customer-id query finds the active row.
-        $activeByCustomer = $this->activeMember(9, 42);
-
-        $this->memberRepository->method('getList')->willReturnOnConsecutiveCalls(
-            $this->members([]),                 // by invite_email
-            $this->members([$activeByCustomer]) // by customer_id
-        );
-        $this->customerFor('cust@corp.test', 42);
-        $this->memberFactory->expects(self::never())->method('create');
+        // Issue 1a: per-website customer accounts. The active member is linked only
+        // by customer id (no invite_email), so it must be found by resolving the
+        // address on the company's own website — not by an invite_email match.
+        $this->customerRepository->expects(self::once())
+            ->method('get')->with('cust@corp.test', 2)->willReturn($this->customer('cust@corp.test', 99));
+        $this->customerRepository->expects(self::never())->method('getById');
+        $this->memberRepository->method('getList')->willReturn($this->members([$this->activeMember(5, 99)]));
         $this->memberRepository->expects(self::never())->method('save');
+        $this->memberFactory->expects(self::never())->method('create');
+
+        $subject = $this->newSubject(websiteId: 2);
 
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessage('already an active member');
 
-        $this->subject->invite(7, 'cust@corp.test');
+        $subject->invite(7, 'cust@corp.test');
     }
 
-    public function testAPendingDuplicateDoesNotHideAnActiveMatch(): void
+    public function testAStaleInviteEmailDoesNotBlockTheNewOwnerOfThatAddress(): void
     {
-        // Two rows for the same address (an older pending invite stacked on main
-        // plus the accepted one). The scan must see the active row, not stop at
-        // the first pending one.
-        $pending = $this->invitedMember('dup@corp.test', self::RECENT, 1);
-        $pending->expects(self::never())->method('setStatus');
-        $active = $this->activeMember(2);
-
-        $this->memberRepository->method('getList')->willReturn($this->members([$pending, $active]));
-        $this->noCustomerFor();
-        $this->memberFactory->expects(self::never())->method('create');
-        $this->memberRepository->expects(self::never())->method('save');
-
-        $this->expectException(LocalizedException::class);
-        $this->expectExceptionMessage('already an active member');
-
-        $this->subject->invite(7, 'dup@corp.test');
-    }
-
-    public function testItReusesTheCustomerLinkedRowRatherThanAnEmailOnlyDuplicate(): void
-    {
-        // An email-only pending row and the customer's own (pending) row both
-        // match. Reusing the customer-linked row means acceptance updates it in
-        // place, instead of a second row colliding on (company, customer).
-        $emailOnly = $this->invitedMember('reuse@corp.test', self::RECENT, 1);
-        $emailOnly->expects(self::never())->method('setStatus');
-        $customerLinked = $this->invitedMember('reuse@corp.test', self::RECENT, 2, 7);
-        $customerLinked->method('setRoleCode')->willReturnSelf();
-        $customerLinked->method('setInvitedAt')->willReturnSelf();
-        $customerLinked->expects(self::once())->method('setStatus')->with(MemberStatus::INVITED)->willReturnSelf();
-
+        // Issue 1b: member A joined as this address, then changed their account
+        // email — the row keeps the address as a stale invite_email. The address
+        // now belongs to customer B (no membership). Inviting it must create a new
+        // row for B, not match A's (active) row by its stale invite_email.
+        $staleActive = $this->activeMember(1, 7);            // A's row, customer 7
+        $this->customerFor('recycled@corp.test', 99);        // B owns the address now
         $this->memberRepository->method('getList')->willReturnOnConsecutiveCalls(
-            $this->members([$emailOnly]),      // by invite_email
-            $this->members([$customerLinked])  // by customer_id
+            $this->members([]),              // by customer_id 99 — B has no row
+            $this->members([$staleActive])   // by invite_email — A's stale row
         );
-        $this->customerFor('reuse@corp.test', 7);
-        $this->memberFactory->expects(self::never())->method('create');
-        $this->memberRepository->expects(self::once())->method('save')
-            ->with($customerLinked)->willReturn($customerLinked);
 
-        self::assertSame($customerLinked, $this->subject->invite(7, 'reuse@corp.test'));
+        $newRow = $this->createMock(CompanyMemberInterface::class);
+        $newRow->method('setCompanyId')->willReturnSelf();
+        $newRow->method('setInviteEmail')->willReturnSelf();
+        $newRow->method('setRoleCode')->willReturnSelf();
+        $newRow->expects(self::once())->method('setStatus')->with(MemberStatus::INVITED)->willReturnSelf();
+        $newRow->method('setInvitedAt')->willReturnSelf();
+        $newRow->method('setInviteNonce')->willReturnSelf();
+        $this->memberFactory->expects(self::once())->method('create')->willReturn($newRow);
+        $this->memberRepository->expects(self::once())->method('save')->with($newRow)->willReturn($newRow);
+
+        self::assertSame($newRow, $this->subject->invite(7, 'recycled@corp.test'));
+    }
+
+    public function testReInvitingADisabledMemberReusesTheirOwnRow(): void
+    {
+        $disabled = $this->createMock(CompanyMemberInterface::class);
+        $disabled->method('getStatus')->willReturn(MemberStatus::DISABLED);
+        $disabled->method('getCustomerId')->willReturn(7);
+        $disabled->expects(self::once())->method('setInviteEmail')->with('back@corp.test')->willReturnSelf();
+        $disabled->expects(self::once())->method('setStatus')->with(MemberStatus::INVITED)->willReturnSelf();
+        $disabled->method('setRoleCode')->willReturnSelf();
+        $disabled->method('setInvitedAt')->willReturnSelf();
+        $disabled->method('setInviteNonce')->willReturnSelf();
+
+        $this->customerFor('back@corp.test', 7);
+        $this->memberRepository->method('getList')->willReturn($this->members([$disabled]));
+        $this->memberFactory->expects(self::never())->method('create');
+        $this->memberRepository->expects(self::once())->method('save')->with($disabled)->willReturn($disabled);
+
+        self::assertSame($disabled, $this->subject->invite(7, 'back@corp.test'));
     }
 
     public function testEachReissueAppliesAFreshNonceIndependentOfTheClock(): void
     {
-        // Two resends of the same row — the clock is pinned, so invited_at does
-        // not change, yet each issue must stamp a different nonce (which rotates
-        // the signed link).
-        $existing = $this->invitedMember('resend@corp.test');
+        // The clock is pinned, so invited_at does not change between two resends,
+        // yet each issue must stamp a different nonce (which rotates the link).
+        $existing = $this->pendingMember('resend@corp.test');
         $existing->method('setRoleCode')->willReturnSelf();
         $existing->method('setStatus')->willReturnSelf();
         $existing->method('setInvitedAt')->willReturnSelf();
@@ -205,7 +206,7 @@ class CompanyMemberManagementTest extends TestCase
 
         $random = $this->createStub(Random::class);
         $random->method('getRandomString')->willReturnOnConsecutiveCalls('nonce-1', 'nonce-2');
-        $subject = $this->newSubject($this->grantingLock(), $random);
+        $subject = $this->newSubject(random: $random);
 
         $subject->invite(7, 'resend@corp.test');
         $subject->invite(7, 'resend@corp.test');
@@ -213,17 +214,38 @@ class CompanyMemberManagementTest extends TestCase
         self::assertSame(['nonce-1', 'nonce-2'], $stamped, 'each reissue rotates the nonce');
     }
 
-    public function testAnInFlightInviteForTheSameAddressIsRejectedWithoutTouchingTheRepository(): void
+    public function testAnInvitationInsideAnOpenTransactionIsRejected(): void
+    {
+        // Issue 2: the per-address lock is released when invite() returns, but a
+        // caller's outer transaction would not commit the row until later — so a
+        // second caller could still insert. Refuse to run nested in a transaction.
+        $companyRepository = $this->createMock(CompanyRepositoryInterface::class);
+        $companyRepository->expects(self::never())->method('get');
+        $lock = $this->createMock(LockManagerInterface::class);
+        $lock->expects(self::never())->method('lock');
+        $subject = $this->newSubject(txLevel: 1, companyRepository: $companyRepository, lock: $lock);
+
+        $this->customerRepository->expects(self::never())->method('get');
+        $this->memberFactory->expects(self::never())->method('create');
+        $this->memberRepository->expects(self::never())->method('save');
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('inside a database transaction');
+
+        $subject->invite(7, 'nested@corp.test');
+    }
+
+    public function testAnInFlightInviteForTheSameAddressIsRejected(): void
     {
         $lock = $this->createMock(LockManagerInterface::class);
         $lock->method('lock')->willReturn(false);
         $lock->expects(self::never())->method('unlock');
-        $subject = $this->newSubject($lock, $this->fixedNonce());
+        $subject = $this->newSubject(lock: $lock);
 
         $this->customerRepository->expects(self::never())->method('get');
+        $this->memberFactory->expects(self::never())->method('create');
         $this->memberRepository->expects(self::never())->method('getList');
         $this->memberRepository->expects(self::never())->method('save');
-        $this->memberFactory->expects(self::never())->method('create');
 
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessage('already being processed');
@@ -236,11 +258,11 @@ class CompanyMemberManagementTest extends TestCase
         $lock = $this->createMock(LockManagerInterface::class);
         $lock->expects(self::once())->method('lock')->willReturn(true);
         $lock->expects(self::once())->method('unlock')->willReturn(true);
-        $subject = $this->newSubject($lock, $this->fixedNonce());
+        $subject = $this->newSubject(lock: $lock);
 
         $this->memberRepository->method('getList')->willReturn($this->members([]));
         $this->noCustomerFor();
-        $member = $this->invitedMember('locked@corp.test');
+        $member = $this->pendingMember('locked@corp.test');
         $member->method('setCompanyId')->willReturnSelf();
         $member->method('setRoleCode')->willReturnSelf();
         $member->method('setStatus')->willReturnSelf();
@@ -254,7 +276,7 @@ class CompanyMemberManagementTest extends TestCase
     public function testItActivatesTheMembershipWhenTheCustomerOwnsTheInvitedEmail(): void
     {
         // Invited address and customer address differ only in case — still a match.
-        $member = $this->invitedMember('Alice@Corp.test');
+        $member = $this->pendingMember('Alice@Corp.test');
         $member->expects(self::once())->method('setCustomerId')->with(42)->willReturnSelf();
         $member->expects(self::once())->method('setStatus')->with(MemberStatus::ACTIVE)->willReturnSelf();
 
@@ -270,7 +292,7 @@ class CompanyMemberManagementTest extends TestCase
 
     public function testItRejectsAcceptanceByACustomerWithADifferentEmail(): void
     {
-        $member = $this->invitedMember('alice@corp.test');
+        $member = $this->pendingMember('alice@corp.test');
         $member->expects(self::never())->method('setStatus');
 
         $this->memberRepository->method('get')->with(7)->willReturn($member);
@@ -288,7 +310,7 @@ class CompanyMemberManagementTest extends TestCase
 
     public function testAnInvalidTokenIsRejectedBeforeTheCustomerIsEverLoaded(): void
     {
-        $member = $this->invitedMember('alice@corp.test');
+        $member = $this->pendingMember('alice@corp.test');
         $member->expects(self::never())->method('setStatus');
 
         $this->memberRepository->method('get')->with(7)->willReturn($member);
@@ -305,7 +327,7 @@ class CompanyMemberManagementTest extends TestCase
 
     public function testAnExpiredInviteIsRejectedWithoutLoadingTheCustomer(): void
     {
-        $member = $this->invitedMember('alice@corp.test', self::LONG_AGO);
+        $member = $this->pendingMember('alice@corp.test', self::LONG_AGO);
         $member->expects(self::never())->method('setStatus');
 
         $this->memberRepository->method('get')->with(7)->willReturn($member);
@@ -323,9 +345,9 @@ class CompanyMemberManagementTest extends TestCase
 
     public function testExpiryIsSkippedWhenTheLifetimeIsZero(): void
     {
-        $subject = $this->newSubject($this->grantingLock(), $this->fixedNonce(), 0);
+        $subject = $this->newSubject(lifetimeDays: 0);
 
-        $member = $this->invitedMember('alice@corp.test', self::LONG_AGO);
+        $member = $this->pendingMember('alice@corp.test', self::LONG_AGO);
         $member->method('setCustomerId')->willReturnSelf();
         $member->expects(self::once())->method('setStatus')->with(MemberStatus::ACTIVE)->willReturnSelf();
 
@@ -340,9 +362,13 @@ class CompanyMemberManagementTest extends TestCase
     }
 
     private function newSubject(
-        LockManagerInterface $lockManager,
-        Random $random,
-        int $lifetimeDays = 7
+        ?LockManagerInterface $lock = null,
+        ?Random $random = null,
+        int $lifetimeDays = 7,
+        ?int $websiteId = null,
+        int $txLevel = 0,
+        ?CompanyRepositoryInterface $companyRepository = null,
+        ?ResourceConnection $resourceConnection = null
     ): CompanyMemberManagement {
         $date = $this->createStub(DateTime::class);
         $date->method('gmtDate')->willReturn(self::NOW);
@@ -355,8 +381,10 @@ class CompanyMemberManagementTest extends TestCase
             $date,
             $this->customerRepository,
             $this->searchCriteriaBuilder,
-            $lockManager,
-            $random,
+            $lock ?? $this->grantingLock(),
+            $random ?? $this->fixedNonce(),
+            $companyRepository ?? $this->companyOnWebsite($websiteId),
+            $resourceConnection ?? $this->connectionAtTransactionLevel($txLevel),
             $lifetimeDays
         );
     }
@@ -378,10 +406,26 @@ class CompanyMemberManagementTest extends TestCase
         return $random;
     }
 
-    /**
-     * invite() resolves the address to a customer by email; stub "no such
-     * account" and assert it never falls back to a by-id load.
-     */
+    private function companyOnWebsite(?int $websiteId): CompanyRepositoryInterface&Stub
+    {
+        $company = $this->createStub(CompanyInterface::class);
+        $company->method('getWebsiteId')->willReturn($websiteId);
+        $repository = $this->createStub(CompanyRepositoryInterface::class);
+        $repository->method('get')->willReturn($company);
+
+        return $repository;
+    }
+
+    private function connectionAtTransactionLevel(int $level): ResourceConnection&Stub
+    {
+        $adapter = $this->createStub(AdapterInterface::class);
+        $adapter->method('getTransactionLevel')->willReturn($level);
+        $resource = $this->createStub(ResourceConnection::class);
+        $resource->method('getConnection')->willReturn($adapter);
+
+        return $resource;
+    }
+
     private function noCustomerFor(): void
     {
         $this->customerRepository->method('get')
@@ -395,16 +439,13 @@ class CompanyMemberManagementTest extends TestCase
         $this->customerRepository->expects(self::never())->method('getById');
     }
 
-    private function invitedMember(
+    private function pendingMember(
         string $inviteEmail,
-        string $invitedAt = self::RECENT,
-        int $memberId = 1,
-        ?int $customerId = null
+        string $invitedAt = self::RECENT
     ): CompanyMemberInterface&MockObject {
         $member = $this->createMock(CompanyMemberInterface::class);
-        $member->method('getMemberId')->willReturn($memberId);
-        $member->method('getCustomerId')->willReturn($customerId);
         $member->method('getStatus')->willReturn(MemberStatus::INVITED);
+        $member->method('getCustomerId')->willReturn(null);
         $member->method('getInviteEmail')->willReturn($inviteEmail);
         $member->method('getInvitedAt')->willReturn($invitedAt);
         $member->method('setInviteEmail')->willReturnSelf();
@@ -413,7 +454,7 @@ class CompanyMemberManagementTest extends TestCase
         return $member;
     }
 
-    private function activeMember(int $memberId, ?int $customerId = null): CompanyMemberInterface&MockObject
+    private function activeMember(int $memberId, int $customerId): CompanyMemberInterface&MockObject
     {
         $member = $this->createMock(CompanyMemberInterface::class);
         $member->method('getMemberId')->willReturn($memberId);

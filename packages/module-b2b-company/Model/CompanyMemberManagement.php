@@ -9,6 +9,7 @@ namespace MageOS\B2BCompany\Model;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Framework\Api\SearchCriteriaBuilder;
+use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Lock\LockManagerInterface;
@@ -16,6 +17,7 @@ use Magento\Framework\Math\Random;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use MageOS\B2BCompany\Api\CompanyMemberManagementInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
+use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
 use MageOS\B2BCompany\Api\Data\CompanyMemberInterfaceFactory;
 use MageOS\B2BCompany\Model\Invite\InviteTokenManager;
@@ -41,6 +43,8 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
         private readonly LockManagerInterface $lockManager,
         private readonly Random $random,
+        private readonly CompanyRepositoryInterface $companyRepository,
+        private readonly ResourceConnection $resourceConnection,
         private readonly int $inviteLifetimeDays = 7
     ) {
     }
@@ -50,6 +54,22 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
         string $email,
         string $roleCode = CompanyMemberInterface::ROLE_BUYER
     ): CompanyMemberInterface {
+        // invite() owns its atomicity: it serializes on a per-address lock and
+        // relies on its write committing *before* the lock is released, so a
+        // second caller sees the row. Inside a caller's open transaction the write
+        // would not commit until the outer commit — after the lock is gone — so
+        // two callers could each insert. Refuse rather than silently stack rows.
+        if ($this->resourceConnection->getConnection()->getTransactionLevel() > 0) {
+            throw new LocalizedException(
+                __('A company member invitation cannot be issued inside a database transaction.')
+            );
+        }
+
+        // Resolve the invited address against the company's own website (customer
+        // accounts may be website-scoped), so a member linked only by customer id
+        // is still recognised.
+        $websiteId = $this->companyRepository->get($companyId)->getWebsiteId();
+
         // Serialize concurrent invites for the same address so the find-or-create
         // below can't race two callers into two rows (there is no unique key on
         // company_id + invite_email to fall back on).
@@ -62,10 +82,10 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
 
         try {
             // Re-inviting an address reuses its membership row instead of stacking
-            // a second one. Someone already active — matched by the invited email
-            // OR by the customer account that owns it — cannot be re-invited;
-            // anyone else (pending or disabled) is re-issued on the same row.
-            $member = $this->resolveReusableMember($companyId, $email);
+            // a second one. If the address's customer account is already an active
+            // member it cannot be re-invited; a disabled member or a still-pending
+            // invite is re-issued on the same row.
+            $member = $this->resolveReusableMember($companyId, $email, $websiteId);
 
             // A fresh nonce on every (re-)issue rotates the signed link — even a
             // resend within the same second, which invited_at (second resolution)
@@ -121,67 +141,50 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
     }
 
     /**
-     * Pick the row a (re-)invite should write to, refusing if the address is
-     * already active. Considers every membership that matches the address — by
-     * invite_email and by the customer account that owns it — not just the first,
-     * so a stale pending row can't hide an active one, and an active member
-     * linked only by customer_id (no invite_email) is still caught.
+     * Pick the row a (re-)invite should write to, refusing if the address already
+     * belongs to an active member.
      *
-     * @throws LocalizedException if any match is an active member.
+     * "Active member" is decided by the *customer account* that currently owns the
+     * address, never by a stored invite_email. That column is a snapshot taken at
+     * invite time and is not refreshed when a member later changes their account
+     * email, so matching an active row on it would both miss a member linked only
+     * by customer id and wrongly block the new owner of a recycled address.
+     *
+     * @throws LocalizedException if the address's customer is already an active member.
      */
-    private function resolveReusableMember(int $companyId, string $email): CompanyMemberInterface
+    private function resolveReusableMember(int $companyId, string $email, ?int $websiteId): CompanyMemberInterface
     {
-        $reusable = null;
-        foreach ($this->collectMemberships($companyId, $email) as $member) {
-            if ($member->getStatus() === MemberStatus::ACTIVE) {
-                throw new LocalizedException(
-                    __('%1 is already an active member of this company.', $email)
-                );
+        $customerId = $this->customerIdForEmail($email, $websiteId);
+        if ($customerId !== null) {
+            // (company_id, customer_id) is unique, so this is at most one row.
+            $ownMember = null;
+            foreach ($this->membersMatching($companyId, CompanyMemberInterface::CUSTOMER_ID, (string) $customerId) as $member) {
+                if ($member->getStatus() === MemberStatus::ACTIVE) {
+                    throw new LocalizedException(
+                        __('%1 is already an active member of this company.', $email)
+                    );
+                }
+                $ownMember = $member;
             }
-            // Prefer a row already bound to the customer: accepting it updates that
-            // one row, so it can't collide with the existing (company, customer)
-            // membership the way a second, email-only row would.
-            if ($reusable === null || $member->getCustomerId() !== null) {
-                $reusable = $member;
+            // Re-inviting a disabled member: reuse their own row so acceptance
+            // updates it in place instead of colliding on (company, customer).
+            if ($ownMember !== null) {
+                return $ownMember->setInviteEmail($email);
             }
         }
 
-        if ($reusable !== null) {
-            return $reusable->setInviteEmail($email);
+        // No active or disabled membership for the address's owner. Reuse a
+        // still-pending invite to the same address if there is one; an accepted
+        // row that merely keeps this address as a stale invite_email is left alone
+        // (its owner may have since moved to another address).
+        foreach ($this->membersMatching($companyId, CompanyMemberInterface::INVITE_EMAIL, $email) as $member) {
+            if ($member->getStatus() === MemberStatus::INVITED && $member->getCustomerId() === null) {
+                return $member;
+            }
         }
 
         $member = $this->memberFactory->create();
         return $member->setCompanyId($companyId)->setInviteEmail($email);
-    }
-
-    /**
-     * Every membership in the company that the address resolves to: rows whose
-     * invite_email matches (kept after acceptance, case-insensitive by collation)
-     * plus the row of the customer account that owns the address, if one exists.
-     * De-duplicated by member id.
-     *
-     * @return CompanyMemberInterface[]
-     */
-    private function collectMemberships(int $companyId, string $email): array
-    {
-        $matches = [];
-        foreach ($this->membersMatching($companyId, CompanyMemberInterface::INVITE_EMAIL, $email) as $member) {
-            $matches[(int) $member->getMemberId()] = $member;
-        }
-
-        $customerId = $this->customerIdForEmail($email);
-        if ($customerId !== null) {
-            $byCustomer = $this->membersMatching(
-                $companyId,
-                CompanyMemberInterface::CUSTOMER_ID,
-                (string) $customerId
-            );
-            foreach ($byCustomer as $member) {
-                $matches[(int) $member->getMemberId()] = $member;
-            }
-        }
-
-        return array_values($matches);
     }
 
     /**
@@ -198,14 +201,15 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
     }
 
     /**
-     * The id of the customer account that owns the address, or null if there is
-     * none resolvable — in which case there can be no customer-linked membership
-     * to collide with.
+     * The id of the customer account that owns the address on the company's
+     * website, or null if there is none resolvable — in which case there can be
+     * no customer-linked membership to collide with. Website scope matters when
+     * customer accounts are per-website (`customer/account_share/scope`).
      */
-    private function customerIdForEmail(string $email): ?int
+    private function customerIdForEmail(string $email, ?int $websiteId): ?int
     {
         try {
-            return (int) $this->customerRepository->get($email)->getId();
+            return (int) $this->customerRepository->get($email, $websiteId)->getId();
         } catch (NoSuchEntityException | LocalizedException) {
             return null;
         }
