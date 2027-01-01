@@ -12,7 +12,10 @@ of the context it was placed in.
 - Extension attributes + read plugins surface the context on the cart and order
   APIs.
 - An observer on `sales_model_service_quote_submit_before` copies the cart's
-  context onto the order, with its snapshots, at placement time.
+  context onto the order, with its snapshots, at placement time. `payment_terms`
+  is a Purchase Order concept: it is snapshotted only when the order is paid by
+  Purchase Order, and the buying unit's own terms win over the company's when set
+  (most-specific-wins).
 
 This is **Slice A** of the purchasing spine (attribution). The buying-context
 switch (Slice B) and checkout enforcement / pricing (Slice C) build on these

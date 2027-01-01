@@ -14,6 +14,11 @@ addresses**, with an admin UI and an HMAC-signed member invite/accept flow.
   most-specific-wins (a unit's own list overrides the company's); enforcement
   lives in `mage-os/module-b2b-sales`. The admin field edits the company-wide
   list — per-unit editing is a follow-up.
+- Payment terms: a company carries a `payment_terms` code (e.g. `net_30`) and a
+  unit may carry its own that overrides it (most-specific-wins). They are
+  snapshotted onto Purchase Order orders by `mage-os/module-b2b-sales`. The
+  company-wide value has an admin field; per-unit terms are set via the API for
+  now (admin editing is a follow-up, alongside per-unit payment methods).
 
 ## Requirements
 

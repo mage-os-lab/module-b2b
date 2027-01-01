@@ -46,7 +46,8 @@
             "name": true,
             "is_default": true,
             "created_at": true,
-            "is_active": true
+            "is_active": true,
+            "payment_terms": true
         },
         "index": {
             "COMPANY_UNIT_COMPANY_ID": true

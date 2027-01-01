@@ -31,6 +31,7 @@ interface CompanyUnitInterface extends \Magento\Framework\Api\ExtensibleDataInte
     public const NAME = 'name';
     public const IS_DEFAULT = 'is_default';
     public const IS_ACTIVE = 'is_active';
+    public const PAYMENT_TERMS = 'payment_terms';
     public const CREATED_AT = 'created_at';
 
     public function getUnitId(): ?int;
@@ -63,6 +64,15 @@ interface CompanyUnitInterface extends \Magento\Framework\Api\ExtensibleDataInte
     public function isActive(): bool;
 
     public function setIsActive(bool $isActive): self;
+
+    /**
+     * Payment terms code for this unit (e.g. net_30), or null to inherit the
+     * company's. Applied on Purchase Order orders, most-specific-wins: a unit's
+     * own terms override the company's.
+     */
+    public function getPaymentTerms(): ?string;
+
+    public function setPaymentTerms(?string $paymentTerms): self;
 
     public function getCreatedAt(): ?string;
 
