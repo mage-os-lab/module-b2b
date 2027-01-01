@@ -54,6 +54,19 @@ capabilities and repoint its members — set `company_member.role_code` to the n
 code — either before upgrading or right after. Members left on `admin`/`buyer`
 simply take the built-in base permissions.
 
+### Upgrade the Company core alongside the Roles packages
+
+This release of `module-b2b-company-roles` (and its GraphQL adapter) depends on
+Company core **`^1.1`** — the minor that adds `BaseRolePermissions` and
+`ActiveMemberRole`, which the role resolver needs. Each B2B package now carries
+an explicit `version`, so Composer resolves the constraint deterministically
+(including in CI's detached-merge checkout, where a branch-alias would not) and
+**refuses** to install the new Roles packages against an older core rather than
+leaving a combination that fatals at DI compilation. Run a single
+`composer update mage-os/module-b2b-*` so Company and Roles move together; a
+partial update that would keep an old core is rejected. The guard is covered by
+`dev/tests/composer/core-version-guard.sh` in CI.
+
 ## Tests
 
 Unit tests live in `Test/Unit`; run them through the store's PHPUnit.
