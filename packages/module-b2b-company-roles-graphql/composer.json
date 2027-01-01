@@ -5,8 +5,8 @@
     "license": ["OSL-3.0", "AFL-3.0"],
     "require": {
         "php": "~8.3.0||~8.4.0||~8.5.0",
-        "mage-os/module-b2b-company": "*",
-        "mage-os/module-b2b-company-roles": "*",
+        "mage-os/module-b2b-company": "^1.1",
+        "mage-os/module-b2b-company-roles": "^1.1",
         "magento/module-graph-ql": "*",
         "magento/framework": "^103.0"
     },
@@ -18,7 +18,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "1.x-dev"
+            "dev-main": "1.1.x-dev"
         }
     }
 }
