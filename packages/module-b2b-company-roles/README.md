@@ -31,6 +31,29 @@ bin/magento module:enable MageOS_B2BCompanyRoles
 bin/magento setup:upgrade
 ```
 
+## Upgrade notes
+
+### Reserved role codes
+
+The base codes `admin` and `buyer` are now reserved. New custom roles with those
+codes are rejected (admin + API), and `setup:upgrade` runs a one-time patch that
+removes any existing rows carrying them.
+
+The reservation is **case-sensitive** — only the literal codes `admin` and
+`buyer` are base codes, matching the resolver. Differently-cased codes such as
+`Buyer` or `ADMIN` are ordinary custom roles: they are left untouched and keep
+working.
+
+**Migrating a custom `admin`/`buyer` role.** If an earlier install used the
+lowercase code `admin` or `buyer` as a *custom* role with its own capabilities,
+those capabilities stop applying after the upgrade: the code is now answered by
+the built-in base role (`admin` = all, `buyer` = none, since plain buying is not
+capability-gated), and the old row is removed. To preserve a custom grant set,
+recreate the role under a **new code** (e.g. `purchaser`) with the same
+capabilities and repoint its members — set `company_member.role_code` to the new
+code — either before upgrading or right after. Members left on `admin`/`buyer`
+simply take the built-in base permissions.
+
 ## Tests
 
 Unit tests live in `Test/Unit`; run them through the store's PHPUnit.
