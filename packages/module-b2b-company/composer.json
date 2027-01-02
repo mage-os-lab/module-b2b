@@ -16,10 +16,5 @@
         "psr-4": {
             "MageOS\\B2BCompany\\": ""
         }
-    },
-    "extra": {
-        "branch-alias": {
-            "dev-main": "1.1.x-dev"
-        }
     }
 }

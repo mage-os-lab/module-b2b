@@ -57,14 +57,23 @@ simply take the built-in base permissions.
 ### Upgrade the Company core alongside the Roles packages
 
 This release of `module-b2b-company-roles` (and its GraphQL adapter) depends on
-Company core **`^1.1`** — the minor that adds `BaseRolePermissions` and
-`ActiveMemberRole`, which the role resolver needs. Each B2B package now carries
-an explicit `version`, so Composer resolves the constraint deterministically
-(including in CI's detached-merge checkout, where a branch-alias would not) and
-**refuses** to install the new Roles packages against an older core rather than
-leaving a combination that fatals at DI compilation. Run a single
-`composer update mage-os/module-b2b-*` so Company and Roles move together; a
-partial update that would keep an old core is rejected. The guard is covered by
+Company core **`~1.1.0`** — the minor that adds `BaseRolePermissions` and
+`ActiveMemberRole`, which the role resolver needs. The suite versions in
+lockstep, so the Roles packages pin the core to its `1.1.x` line rather than an
+open `^1.1`: the previously released core shipped `branch-alias: dev-main:
+1.x-dev`, which makes an installed `dev-main` core satisfy `^1.1` and let a
+partial `composer update 'mage-os/module-b2b-company-*'` bump only the Roles
+packages while leaving the old core locked — which then fatals at DI
+compilation. The minor-locked `~1.1.0` excludes that dev-main ceiling.
+
+Each B2B package carries an explicit `version`, so Composer resolves the
+constraint deterministically (including in CI's detached-merge checkout, where a
+branch-alias would not). Run a single `composer update mage-os/module-b2b-*` so
+Company and Roles move together. A partial update that would keep an
+incompatible core is **refused** with an actionable error ("Make sure you list
+it as an argument for the update command") rather than silently leaving a broken
+combination. Three cases — a fresh resolve, a 1.0.x core, and a partial upgrade
+from a previous-release lock — are covered by
 `dev/tests/composer/core-version-guard.sh` in CI.
 
 ## Tests
