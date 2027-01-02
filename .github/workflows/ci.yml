@@ -113,3 +113,122 @@ jobs:
         run: composer install --no-interaction --no-progress --ignore-platform-reqs
       - name: Run phpstan
         run: composer stan
+
+  integration-tests:
+    name: Integration tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4']
+    services:
+      # A real database + search engine: these tests assert DB-level behaviour
+      # the unit suite cannot reach (the company_member (company, customer)
+      # unique key, one row reused across invite/accept/disable/re-invite, and
+      # the refusal to run inside an open transaction).
+      # MySQL (not MariaDB): GitHub runners ship MySQL 8's mysqldump, which the
+      # integration framework invokes after install to snapshot the DB. That
+      # mysqldump probes information_schema.COLUMN_STATISTICS, which does not
+      # exist on MariaDB, so a MariaDB server fails the dump. Matching vendors
+      # keeps the snapshot working.
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: magento
+          MYSQL_DATABASE: magento_integration_tests
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -uroot -pmagento"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+      opensearch:
+        image: opensearchproject/opensearch:2.19.1
+        env:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: 'true'
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd="curl -sf http://localhost:9200/_cluster/health || exit 1"
+          --health-interval=10s --health-timeout=5s --health-retries=20
+
+    steps:
+      - name: Checkout the suite
+        uses: actions/checkout@v4
+        with:
+          path: module-b2b
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-mageos-${{ matrix.php }}
+          restore-keys: composer-mageos-
+
+      - name: Create Mage-OS project
+        run: |
+          composer create-project --no-install --no-interaction \
+            --repository-url=https://repo.mage-os.org/ \
+            mage-os/project-community-edition magento
+
+      - name: Wire the B2B packages and install
+        working-directory: magento
+        run: |
+          composer config minimum-stability dev
+          composer config prefer-stable true
+          composer config repositories.mageos composer https://repo.mage-os.org/
+          composer config repositories.b2b path "../module-b2b/packages/*"
+          composer require --no-interaction --ignore-platform-reqs \
+            mage-os/module-b2b-company:@dev \
+            mage-os/module-b2b-company-graphql:@dev \
+            mage-os/module-b2b-company-roles:@dev \
+            mage-os/module-b2b-company-roles-graphql:@dev \
+            mage-os/module-b2b-sales:@dev \
+            mage-os/module-b2b-sales-graphql:@dev
+
+      # Populate app/etc/config.php so the integration install enables our
+      # modules. No DB needed for this step.
+      - name: Enable modules
+        working-directory: magento
+        run: php bin/magento module:enable --all
+
+      # Point the integration framework at the service containers. The framework
+      # does its own full setup:install into magento_integration_tests on first
+      # run (the slow step), then discovers tests under the enabled modules.
+      - name: Configure the integration framework
+        working-directory: magento/dev/tests/integration
+        run: |
+          cp phpunit.xml.dist phpunit.xml
+          cat > etc/install-config-mysql.php <<'PHP'
+          <?php
+          return [
+              'db-host' => '127.0.0.1',
+              'db-user' => 'root',
+              'db-password' => 'magento',
+              'db-name' => 'magento_integration_tests',
+              'db-prefix' => '',
+              'backend-frontname' => 'backend',
+              'search-engine' => 'opensearch',
+              'opensearch-host' => '127.0.0.1',
+              'opensearch-port' => 9200,
+              'admin-user' => \Magento\TestFramework\Bootstrap::ADMIN_NAME,
+              'admin-password' => \Magento\TestFramework\Bootstrap::ADMIN_PASSWORD,
+              'admin-email' => \Magento\TestFramework\Bootstrap::ADMIN_EMAIL,
+              'admin-firstname' => \Magento\TestFramework\Bootstrap::ADMIN_FIRSTNAME,
+              'admin-lastname' => \Magento\TestFramework\Bootstrap::ADMIN_LASTNAME,
+              'consumers-wait-for-messages' => '0',
+          ];
+          PHP
+
+      - name: Run B2B integration tests
+        working-directory: magento/dev/tests/integration
+        run: |
+          php -d memory_limit=-1 ../../../vendor/bin/phpunit \
+            ../../../vendor/mage-os/module-b2b-company/Test/Integration

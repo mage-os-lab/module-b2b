@@ -55,4 +55,18 @@ class InviteTokenSignerTest extends TestCase
 
         self::assertFalse($this->signer->verify($parts, $foreignToken));
     }
+
+    public function testADifferentTrailingNonceProducesADifferentToken(): void
+    {
+        // The manager appends a fresh per-issue nonce as the last part; a changed
+        // nonce must rotate the link even when every other part is identical (e.g.
+        // a resend within the same second, where invited_at has not changed).
+        $base = [42, 5, 'buyer@acme.test', '2026-12-10 12:00:00'];
+
+        $first = $this->signer->sign([...$base, 'nonce-one']);
+        $second = $this->signer->sign([...$base, 'nonce-two']);
+
+        self::assertNotSame($first, $second);
+        self::assertFalse($this->signer->verify([...$base, 'nonce-one'], $second));
+    }
 }

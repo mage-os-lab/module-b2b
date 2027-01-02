@@ -7,7 +7,11 @@ addresses**, with an admin UI and an HMAC-signed member invite/accept flow.
   extensible entities (`ExtensibleDataInterface`) with repositories.
 - Admin grids and forms for companies and members (ACL-gated).
 - Member invite: an admin invites an email, the invitee gets a signed link and
-  binds their customer account on accept.
+  binds their customer account on accept. Inviting is idempotent per address —
+  re-inviting reuses the same membership row and re-issues it (rotating the link
+  and restarting the clock) rather than stacking duplicates, and an already-active
+  member cannot be re-invited. Links expire after a configurable lifetime
+  (`CompanyMemberManagement`'s `inviteLifetimeDays`, default 7; 0 disables expiry).
 - Payment-method allow-list: the company form's **Allowed Payment Methods** field
   limits checkout (when buying as the company) to the chosen methods; empty means
   no restriction. `CompanyPaymentMethodManagementInterface` resolves it
@@ -100,16 +104,36 @@ an optional `permission` names a capability the member must hold.
 
 ### Unreleased
 
-Two `@api` interfaces gained a method (for per-unit payment-method admin
-editing). If you **implement** either interface yourself rather than extend the
-shipped class, add the new method:
+- **Member invitations now rotate their link on every (re)issue.** A new
+  `invite_nonce` column on `company_member` is folded into the signed invite
+  token, so re-sending an invite always produces a new link — even a resend
+  within the same second, which the (second-resolution) `invited_at` alone did
+  not change. `setup:upgrade` adds the column (additive, nullable).
 
-- `CompanyPaymentMethodManagementInterface::getConfiguredMethodCodes(int $companyId, ?int $unitId = null): array`
-  — the method codes configured for exactly one scope (no company→unit
-  inheritance), so an admin field shows a unit's own list rather than the
-  resolved fallback.
-- `CompanyUnitManagementInterface::getUnits(int $companyId): array` — a company's
-  active units, the default first.
+  **Action required:** invitations issued *before* this upgrade have no nonce, so
+  their tokens no longer verify and the links stop working. Re-send any
+  outstanding invitations after upgrading.
+
+- **`CompanyMemberInterface` gained `getInviteNonce(): ?string` /
+  `setInviteNonce(?string)`.** If you implement this `@api` interface directly
+  (rather than extending the shipped `CompanyMember` model), add the two methods.
+
+- `invite()` now refuses an address that is already an active member whether it
+  is matched by the invited email *or* by the customer account that owns it
+  (resolved across the company's website, or every website for an All-Websites
+  company), and serializes concurrent invites for the same address under a lock,
+  so re-invites no longer risk a duplicate-membership save failure. It also
+  refuses to run inside an open database transaction.
+
+- Two `@api` interfaces gained a method (for per-unit payment-method admin
+  editing). If you **implement** either interface yourself rather than extend the
+  shipped class, add the new method:
+  - `CompanyPaymentMethodManagementInterface::getConfiguredMethodCodes(int $companyId, ?int $unitId = null): array`
+    — the method codes configured for exactly one scope (no company→unit
+    inheritance), so an admin field shows a unit's own list rather than the
+    resolved fallback.
+  - `CompanyUnitManagementInterface::getUnits(int $companyId): array` — a company's
+    active units, the default first.
 
 ## Tests
 
@@ -118,6 +142,24 @@ Unit tests live in `Test/Unit`. Run them through the store's PHPUnit:
 ```bash
 vendor/bin/phpunit app/code/.../MageOS/B2BCompany/Test/Unit
 ```
+
+`Test/Integration` holds database-backed tests for the member-invite lifecycle —
+the `company_member` `(company_id, customer_id)` unique key, one row reused across
+the invite → accept → disable → re-invite cycle, and the refusal to issue an
+invite inside an open transaction. They run under Magento's integration framework
+against a real database and search engine:
+
+```bash
+cd dev/tests/integration
+cp phpunit.xml.dist phpunit.xml              # first run only
+# set etc/install-config-mysql.php for your DB + search host
+php -d memory_limit=-1 ../../../vendor/bin/phpunit \
+    ../../../vendor/mage-os/module-b2b-company/Test/Integration
+```
+
+Because `invite()` refuses to run inside a transaction, these tests use
+`@magentoDbIsolation disabled` and clean up their own rows; CI runs them as the
+`integration-tests` job with MariaDB and OpenSearch service containers.
 
 ## License
 

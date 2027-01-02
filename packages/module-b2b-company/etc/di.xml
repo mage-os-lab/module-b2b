@@ -23,6 +23,13 @@
     <!-- Fail-closed default; an optional roles module overrides this with a real resolver. -->
     <preference for="MageOS\B2BCompany\Api\MemberPermissionResolverInterface" type="MageOS\B2BCompany\Model\DenyAllMemberPermissions"/>
 
+    <!-- How long an invite acceptance link stays valid (days); 0 disables expiry. -->
+    <type name="MageOS\B2BCompany\Model\CompanyMemberManagement">
+        <arguments>
+            <argument name="inviteLifetimeDays" xsi:type="number">7</argument>
+        </arguments>
+    </type>
+
     <!-- Every company gets its undeletable default unit the moment it is saved. -->
     <type name="MageOS\B2BCompany\Api\CompanyRepositoryInterface">
         <plugin name="mageos_b2b_company_create_default_unit"
