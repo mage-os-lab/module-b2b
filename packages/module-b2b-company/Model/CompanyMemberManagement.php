@@ -15,6 +15,7 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Lock\LockManagerInterface;
 use Magento\Framework\Math\Random;
 use Magento\Framework\Stdlib\DateTime\DateTime;
+use Magento\Store\Model\StoreManagerInterface;
 use MageOS\B2BCompany\Api\CompanyMemberManagementInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
@@ -45,6 +46,7 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
         private readonly Random $random,
         private readonly CompanyRepositoryInterface $companyRepository,
         private readonly ResourceConnection $resourceConnection,
+        private readonly StoreManagerInterface $storeManager,
         private readonly int $inviteLifetimeDays = 7
     ) {
     }
@@ -65,9 +67,9 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
             );
         }
 
-        // Resolve the invited address against the company's own website (customer
-        // accounts may be website-scoped), so a member linked only by customer id
-        // is still recognised.
+        // The company's website scopes how the invited address is resolved to a
+        // customer account (accounts may be website-scoped). A null id means the
+        // company spans all websites, so the address is resolved on each of them.
         $websiteId = $this->companyRepository->get($companyId)->getWebsiteId();
 
         // Serialize concurrent invites for the same address so the find-or-create
@@ -154,33 +156,48 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
      */
     private function resolveReusableMember(int $companyId, string $email, ?int $websiteId): CompanyMemberInterface
     {
-        $customerId = $this->customerIdForEmail($email, $websiteId);
-        if ($customerId !== null) {
-            // (company_id, customer_id) is unique, so this is at most one row.
-            $ownMember = null;
+        // The address can resolve to more than one customer account — a company
+        // with no website id ("All Websites") reaches website-scoped accounts on
+        // every website. Any active one blocks the invite; a disabled one is the
+        // row to reuse. (company_id, customer_id) is unique, so each owner yields
+        // at most one row.
+        $ownMember = null;
+        foreach ($this->customerIdsForEmail($email, $websiteId) as $customerId) {
             foreach ($this->membersMatching($companyId, CompanyMemberInterface::CUSTOMER_ID, (string) $customerId) as $member) {
                 if ($member->getStatus() === MemberStatus::ACTIVE) {
                     throw new LocalizedException(
                         __('%1 is already an active member of this company.', $email)
                     );
                 }
+                // Re-inviting a disabled member: reuse their own row so acceptance
+                // updates it in place instead of colliding on (company, customer).
                 $ownMember = $member;
             }
-            // Re-inviting a disabled member: reuse their own row so acceptance
-            // updates it in place instead of colliding on (company, customer).
-            if ($ownMember !== null) {
-                return $ownMember->setInviteEmail($email);
-            }
+        }
+        if ($ownMember !== null) {
+            return $ownMember->setInviteEmail($email);
         }
 
-        // No active or disabled membership for the address's owner. Reuse a
-        // still-pending invite to the same address if there is one; an accepted
-        // row that merely keeps this address as a stale invite_email is left alone
-        // (its owner may have since moved to another address).
+        // No customer-linked membership for the address's owner. Reuse a still-open
+        // invite to this address — one that was never accepted, whether it is still
+        // pending or was since disabled in Admin — so a resend updates it in place
+        // rather than leaving a duplicate. Prefer a pending row over a disabled one.
+        // An accepted row that merely keeps this address as a stale invite_email is
+        // left alone (its owner may have since moved to another address).
+        $reopen = null;
         foreach ($this->membersMatching($companyId, CompanyMemberInterface::INVITE_EMAIL, $email) as $member) {
-            if ($member->getStatus() === MemberStatus::INVITED && $member->getCustomerId() === null) {
+            if ($member->getCustomerId() !== null) {
+                continue;
+            }
+            if ($member->getStatus() === MemberStatus::INVITED) {
                 return $member;
             }
+            if ($member->getStatus() === MemberStatus::DISABLED) {
+                $reopen = $member;
+            }
+        }
+        if ($reopen !== null) {
+            return $reopen;
         }
 
         $member = $this->memberFactory->create();
@@ -201,12 +218,41 @@ class CompanyMemberManagement implements CompanyMemberManagementInterface
     }
 
     /**
-     * The id of the customer account that owns the address on the company's
-     * website, or null if there is none resolvable — in which case there can be
-     * no customer-linked membership to collide with. Website scope matters when
-     * customer accounts are per-website (`customer/account_share/scope`).
+     * Ids of the customer accounts that own the address within the company's reach.
+     *
+     * A website-scoped company resolves the address on its own website. A company
+     * with no website id ("All Websites") may match a website-scoped account on any
+     * website, so every website is checked and the distinct ids returned — missing
+     * one would let an active member there be invited again and then collide on
+     * (company, customer) at acceptance. Empty when the address has no account, in
+     * which case there can be no customer-linked membership to collide with.
+     *
+     * @return int[]
      */
-    private function customerIdForEmail(string $email, ?int $websiteId): ?int
+    private function customerIdsForEmail(string $email, ?int $websiteId): array
+    {
+        if ($websiteId !== null) {
+            $id = $this->customerIdOn($email, $websiteId);
+            return $id === null ? [] : [$id];
+        }
+
+        $ids = [];
+        foreach ($this->storeManager->getWebsites() as $website) {
+            $id = $this->customerIdOn($email, (int) $website->getId());
+            if ($id !== null) {
+                $ids[$id] = $id;
+            }
+        }
+
+        return array_values($ids);
+    }
+
+    /**
+     * The id of the customer account that owns the address on one website, or null
+     * if none is resolvable. Website scope matters when customer accounts are
+     * per-website (`customer/account_share/scope`).
+     */
+    private function customerIdOn(string $email, int $websiteId): ?int
     {
         try {
             return (int) $this->customerRepository->get($email, $websiteId)->getId();

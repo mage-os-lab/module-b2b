@@ -19,6 +19,8 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Lock\LockManagerInterface;
 use Magento\Framework\Math\Random;
 use Magento\Framework\Stdlib\DateTime\DateTime;
+use Magento\Store\Api\Data\WebsiteInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use MageOS\B2BCompany\Api\CompanyRepositoryInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
 use MageOS\B2BCompany\Api\Data\CompanyInterface;
@@ -180,6 +182,56 @@ class CompanyMemberManagementTest extends TestCase
         $this->memberRepository->expects(self::once())->method('save')->with($disabled)->willReturn($disabled);
 
         self::assertSame($disabled, $this->subject->invite(7, 'back@corp.test'));
+    }
+
+    public function testAnAllWebsitesCompanyResolvesTheAddressOnEveryWebsite(): void
+    {
+        // A company with no website id ("All Websites") must find a website-scoped
+        // active member whose account lives on website 2 — not only on the default
+        // website — or the invite is allowed and acceptance later collides on
+        // (company, customer).
+        $this->customerRepository->expects(self::exactly(2))->method('get')
+            ->willReturnCallback(function (string $email, ?int $websiteId): CustomerInterface {
+                self::assertSame('scoped@corp.test', $email);
+                if ($websiteId === 2) {
+                    return $this->customer('scoped@corp.test', 99);
+                }
+                throw new NoSuchEntityException(__('No customer on website %1', (int) $websiteId));
+            });
+        $this->customerRepository->expects(self::never())->method('getById');
+        $this->memberRepository->method('getList')->willReturn($this->members([$this->activeMember(5, 99)]));
+        $this->memberRepository->expects(self::never())->method('save');
+        $this->memberFactory->expects(self::never())->method('create');
+
+        $subject = $this->newSubject(websiteId: null, websiteIds: [1, 2]);
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('already an active member');
+
+        $subject->invite(7, 'scoped@corp.test');
+    }
+
+    public function testADisabledPendingInviteIsReusedOnReInvite(): void
+    {
+        // A pending invite an admin disabled before acceptance (status DISABLED,
+        // no linked customer) is reopened on re-invite, not left behind as a
+        // duplicate alongside a fresh row.
+        $disabledInvite = $this->createMock(CompanyMemberInterface::class);
+        $disabledInvite->method('getStatus')->willReturn(MemberStatus::DISABLED);
+        $disabledInvite->method('getCustomerId')->willReturn(null);
+        $disabledInvite->method('getInviteEmail')->willReturn('paused@corp.test');
+        $disabledInvite->method('setInviteEmail')->willReturnSelf();
+        $disabledInvite->method('setRoleCode')->willReturnSelf();
+        $disabledInvite->expects(self::once())->method('setStatus')->with(MemberStatus::INVITED)->willReturnSelf();
+        $disabledInvite->expects(self::once())->method('setInvitedAt')->with(self::NOW)->willReturnSelf();
+        $disabledInvite->method('setInviteNonce')->willReturnSelf();
+
+        $this->noCustomerFor();
+        $this->memberRepository->method('getList')->willReturn($this->members([$disabledInvite]));
+        $this->memberFactory->expects(self::never())->method('create');
+        $this->memberRepository->expects(self::once())->method('save')->with($disabledInvite)->willReturn($disabledInvite);
+
+        self::assertSame($disabledInvite, $this->subject->invite(7, 'paused@corp.test'));
     }
 
     public function testEachReissueAppliesAFreshNonceIndependentOfTheClock(): void
@@ -361,12 +413,17 @@ class CompanyMemberManagementTest extends TestCase
         self::assertSame($member, $subject->acceptInvite(7, 'valid-token', 42));
     }
 
+    /**
+     * @param int[] $websiteIds websites the StoreManager reports (used only when
+     *        $websiteId is null, i.e. an "All Websites" company)
+     */
     private function newSubject(
         ?LockManagerInterface $lock = null,
         ?Random $random = null,
         int $lifetimeDays = 7,
-        ?int $websiteId = null,
+        ?int $websiteId = 1,
         int $txLevel = 0,
+        array $websiteIds = [1],
         ?CompanyRepositoryInterface $companyRepository = null,
         ?ResourceConnection $resourceConnection = null
     ): CompanyMemberManagement {
@@ -385,8 +442,23 @@ class CompanyMemberManagementTest extends TestCase
             $random ?? $this->fixedNonce(),
             $companyRepository ?? $this->companyOnWebsite($websiteId),
             $resourceConnection ?? $this->connectionAtTransactionLevel($txLevel),
+            $this->storeManagerWith($websiteIds),
             $lifetimeDays
         );
+    }
+
+    private function storeManagerWith(array $websiteIds): StoreManagerInterface&Stub
+    {
+        $websites = [];
+        foreach ($websiteIds as $id) {
+            $website = $this->createStub(WebsiteInterface::class);
+            $website->method('getId')->willReturn((string) $id);
+            $websites[$id] = $website;
+        }
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getWebsites')->willReturn($websites);
+
+        return $storeManager;
     }
 
     private function grantingLock(): LockManagerInterface&Stub
