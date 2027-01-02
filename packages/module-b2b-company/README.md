@@ -130,6 +130,24 @@ Unit tests live in `Test/Unit`. Run them through the store's PHPUnit:
 vendor/bin/phpunit app/code/.../MageOS/B2BCompany/Test/Unit
 ```
 
+`Test/Integration` holds database-backed tests for the member-invite lifecycle —
+the `company_member` `(company_id, customer_id)` unique key, one row reused across
+the invite → accept → disable → re-invite cycle, and the refusal to issue an
+invite inside an open transaction. They run under Magento's integration framework
+against a real database and search engine:
+
+```bash
+cd dev/tests/integration
+cp phpunit.xml.dist phpunit.xml              # first run only
+# set etc/install-config-mysql.php for your DB + search host
+php -d memory_limit=-1 ../../../vendor/bin/phpunit \
+    ../../../vendor/mage-os/module-b2b-company/Test/Integration
+```
+
+Because `invite()` refuses to run inside a transaction, these tests use
+`@magentoDbIsolation disabled` and clean up their own rows; CI runs them as the
+`integration-tests` job with MariaDB and OpenSearch service containers.
+
 ## License
 
 OSL-3.0 / AFL-3.0. Copyright © Mage-OS.
