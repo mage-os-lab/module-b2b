@@ -88,8 +88,8 @@ class SetCompanyCustomAttribute implements ResolverInterface
             );
         }
 
-        // Beyond the tier, a field may require a capability. The resolver is
-        // Company core's deny-all default until a roles module grants it.
+        // Beyond the tier, a field may require a capability; base roles always
+        // apply, custom codes need the roles module.
         $permission = $this->fieldVisibility->getRequiredPermission('company', $code);
         if ($permission !== null && !$this->memberPermissions->isAllowed($customerId, $companyId, $permission)) {
             throw new GraphQlAuthorizationException(

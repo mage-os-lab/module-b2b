@@ -7,36 +7,41 @@ declare(strict_types=1);
 
 namespace MageOS\B2BCompanyRoles\Model;
 
-use Magento\Framework\Api\SearchCriteriaBuilder;
-use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
-use MageOS\B2BCompany\Api\Data\CompanyMemberInterface;
 use MageOS\B2BCompany\Api\MemberPermissionResolverInterface;
-use MageOS\B2BCompany\Model\MemberStatus;
+use MageOS\B2BCompany\Model\ActiveMemberRole;
+use MageOS\B2BCompany\Model\BaseRolePermissions;
 use MageOS\B2BCompanyRoles\Api\CompanyRoleRepositoryInterface;
 
 /**
  * Resolves a member's capabilities by following the membership to its role:
  *   active member of (customer, company) -> role_code -> role -> resources.
  *
- * Fail-closed at every step: a customer who is not an active member, a member
- * whose role_code has no role defined for the company, or a role that does not
- * grant the token all resolve to false. This replaces Company core's deny-all
+ * The built-in base codes keep their fixed permissions ({@see BaseRolePermissions}
+ * — `admin` all, `buyer` none): a company cannot weaken or widen them with a role
+ * row, so they are answered before any lookup. Only custom codes are resolved
+ * through the company's own roles. Fail-closed at every step: a customer who is
+ * not an active member, a custom code with no role defined, or a role that does
+ * not grant the token all resolve to false. This replaces Company core's base-role
  * default once the roles module is installed.
  */
 class MemberPermissions implements MemberPermissionResolverInterface
 {
     public function __construct(
-        private readonly CompanyMemberRepositoryInterface $memberRepository,
-        private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
+        private readonly ActiveMemberRole $activeMemberRole,
+        private readonly BaseRolePermissions $baseRolePermissions,
         private readonly CompanyRoleRepositoryInterface $roleRepository
     ) {
     }
 
     public function isAllowed(int $customerId, int $companyId, string $permission): bool
     {
-        $roleCode = $this->activeMemberRoleCode($customerId, $companyId);
+        $roleCode = $this->activeMemberRole->forCustomer($customerId, $companyId);
         if ($roleCode === null) {
             return false;
+        }
+
+        if ($this->baseRolePermissions->appliesTo($roleCode)) {
+            return $this->baseRolePermissions->isAllowed($roleCode);
         }
 
         $role = $this->roleRepository->getByCode($companyId, $roleCode);
@@ -45,21 +50,5 @@ class MemberPermissions implements MemberPermissionResolverInterface
         }
 
         return in_array($permission, $role->getResources(), true);
-    }
-
-    private function activeMemberRoleCode(int $customerId, int $companyId): ?string
-    {
-        $criteria = $this->searchCriteriaBuilder
-            ->addFilter(CompanyMemberInterface::CUSTOMER_ID, $customerId)
-            ->addFilter(CompanyMemberInterface::COMPANY_ID, $companyId)
-            ->addFilter(CompanyMemberInterface::STATUS, MemberStatus::ACTIVE)
-            ->create();
-
-        foreach ($this->memberRepository->getList($criteria)->getItems() as $member) {
-            /** @var CompanyMemberInterface $member */
-            return $member->getRoleCode();
-        }
-
-        return null;
     }
 }

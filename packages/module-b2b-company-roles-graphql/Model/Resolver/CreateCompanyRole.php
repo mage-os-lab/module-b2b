@@ -11,6 +11,7 @@ use Magento\Framework\GraphQl\Config\Element\Field;
 use Magento\Framework\GraphQl\Exception\GraphQlInputException;
 use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
+use MageOS\B2BCompany\Model\BaseRolePermissions;
 use MageOS\B2BCompanyRoles\Api\CompanyRoleRepositoryInterface;
 use MageOS\B2BCompanyRoles\Api\Data\CompanyRoleInterfaceFactory;
 use MageOS\B2BCompanyRolesGraphQl\Model\CompanyRoleFormatter;
@@ -28,7 +29,8 @@ class CreateCompanyRole implements ResolverInterface
         private readonly CompanyRoleRepositoryInterface $roleRepository,
         private readonly CompanyRoleInterfaceFactory $roleFactory,
         private readonly ResourceValidator $resourceValidator,
-        private readonly CompanyRoleFormatter $formatter
+        private readonly CompanyRoleFormatter $formatter,
+        private readonly BaseRolePermissions $baseRolePermissions
     ) {
     }
 
@@ -48,6 +50,12 @@ class CreateCompanyRole implements ResolverInterface
 
         if ($companyId === 0 || $code === '' || $name === '') {
             throw new GraphQlInputException(__('company_id, code and name are required.'));
+        }
+
+        if ($this->baseRolePermissions->appliesTo($code)) {
+            throw new GraphQlInputException(
+                __('The code "%1" is reserved for a built-in role and cannot be used for a custom role.', $code)
+            );
         }
 
         $this->authorizer->assertCanManage($customerId, $companyId);

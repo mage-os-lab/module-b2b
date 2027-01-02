@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   unit-tests:
     name: Unit tests (PHP ${{ matrix.php }})
@@ -113,3 +116,26 @@ jobs:
         run: composer install --no-interaction --no-progress --ignore-platform-reqs
       - name: Run phpstan
         run: composer stan
+
+  composer-constraints:
+    name: Composer constraints (core version guard)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+      - name: Cache Composer downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-mageos-8.4
+          restore-keys: composer-mageos-
+      # Asserts the Roles packages resolve against the in-tree Company (1.1.x)
+      # and REJECT a 1.0.x core, so a partial upgrade cannot silently pair new
+      # Roles with an old core. Guards the explicit package `version` fields and
+      # the `^1.1` inter-package constraints against regressions.
+      - name: Run the core version guard
+        run: bash dev/tests/composer/core-version-guard.sh

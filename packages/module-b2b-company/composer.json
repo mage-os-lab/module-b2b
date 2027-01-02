@@ -2,6 +2,7 @@
     "name": "mage-os/module-b2b-company",
     "description": "Mage-OS B2B Company core: companies, members and company addresses.",
     "type": "magento2-module",
+    "version": "1.1.0",
     "license": ["OSL-3.0", "AFL-3.0"],
     "require": {
         "php": "~8.3.0||~8.4.0||~8.5.0",
@@ -14,11 +15,6 @@
         "files": ["registration.php"],
         "psr-4": {
             "MageOS\\B2BCompany\\": ""
-        }
-    },
-    "extra": {
-        "branch-alias": {
-            "dev-main": "1.x-dev"
         }
     }
 }

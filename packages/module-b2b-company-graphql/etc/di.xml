@@ -25,9 +25,10 @@
                 <item name="company" xsi:type="array">
                     <!--
                         po_reference is customer-writable, but writing it also
-                        requires the manage_purchasing capability. Without a roles
-                        module, Company core's deny-all default locks it; with one,
-                        a member's role decides. internal_rating stays admin-only.
+                        requires the manage_purchasing capability. A base-role admin
+                        always holds it; a buyer never does, and a custom role
+                        decides once the roles module is installed. internal_rating
+                        stays admin-only.
                     -->
                     <item name="po_reference" xsi:type="array">
                         <item name="tier" xsi:type="string">customer_write</item>

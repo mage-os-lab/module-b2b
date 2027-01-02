@@ -86,8 +86,8 @@ class CompanyCustomAttributes implements ResolverInterface
 
     /**
      * True when the field needs no capability, or the member holds the one it
-     * needs. The capability provider is Company core's deny-all default until a
-     * roles module overrides it.
+     * needs. The capability provider is Company core's base-role default (admin
+     * holds all, buyer none) until a roles module resolves custom codes.
      */
     private function hasRequiredPermission(string $code, int $customerId, int $companyId): bool
     {

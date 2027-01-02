@@ -12,6 +12,7 @@ use Magento\Framework\GraphQl\Exception\GraphQlAuthorizationException;
 use Magento\Framework\GraphQl\Exception\GraphQlInputException;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use Magento\GraphQl\Model\Query\ContextInterface;
+use MageOS\B2BCompany\Model\BaseRolePermissions;
 use MageOS\B2BCompanyRoles\Api\CompanyRoleRepositoryInterface;
 use MageOS\B2BCompanyRoles\Api\Data\CompanyRoleInterface;
 use MageOS\B2BCompanyRoles\Api\Data\CompanyRoleInterfaceFactory;
@@ -46,27 +47,28 @@ class CreateCompanyRoleTest extends TestCase
             new ResourceValidator(new CapabilityRegistry([
                 'Purchasing' => ['manage_purchasing' => 'Manage purchasing'],
             ])),
-            new CompanyRoleFormatter()
+            new CompanyRoleFormatter(),
+            new BaseRolePermissions()
         );
     }
 
     public function testItCreatesACompanyScopedRole(): void
     {
-        $this->roleRepository->method('getByCode')->with(7, 'buyer')->willReturn(null);
+        $this->roleRepository->method('getByCode')->with(7, 'approver')->willReturn(null);
 
-        $role = $this->role(roleId: 9, code: 'buyer', name: 'Buyer', resources: ['manage_purchasing']);
+        $role = $this->role(roleId: 9, code: 'approver', name: 'Approver', resources: ['manage_purchasing']);
         $this->roleFactory->expects(self::once())->method('create')->willReturn($role);
         $this->roleRepository->expects(self::once())->method('save')->with($role)->willReturn($role);
 
         $result = $this->resolve([
             'company_id' => 7,
-            'code' => 'buyer',
-            'name' => 'Buyer',
+            'code' => 'approver',
+            'name' => 'Approver',
             'resources' => ['manage_purchasing'],
         ]);
 
         self::assertSame(
-            ['id' => 9, 'code' => 'buyer', 'name' => 'Buyer', 'resources' => ['manage_purchasing']],
+            ['id' => 9, 'code' => 'approver', 'name' => 'Approver', 'resources' => ['manage_purchasing']],
             $result
         );
     }
@@ -79,7 +81,7 @@ class CreateCompanyRoleTest extends TestCase
 
         $this->expectException(GraphQlInputException::class);
 
-        $this->resolve(['company_id' => 7, 'code' => 'buyer', 'name' => 'Buyer']);
+        $this->resolve(['company_id' => 7, 'code' => 'approver', 'name' => 'Approver']);
     }
 
     public function testItRejectsAnUndeclaredCapability(): void
@@ -91,9 +93,26 @@ class CreateCompanyRoleTest extends TestCase
 
         $this->resolve([
             'company_id' => 7,
+            'code' => 'approver',
+            'name' => 'Approver',
+            'resources' => ['not_a_capability'],
+        ]);
+    }
+
+    public function testItRejectsAReservedBaseCode(): void
+    {
+        // A base code (admin, buyer) is built-in; a custom role must not reuse it.
+        $this->roleRepository->expects(self::never())->method('getByCode');
+        $this->roleFactory->expects(self::never())->method('create');
+        $this->roleRepository->expects(self::never())->method('save');
+
+        $this->expectException(GraphQlInputException::class);
+
+        $this->resolve([
+            'company_id' => 7,
             'code' => 'buyer',
             'name' => 'Buyer',
-            'resources' => ['not_a_capability'],
+            'resources' => ['manage_purchasing'],
         ]);
     }
 
@@ -106,7 +125,7 @@ class CreateCompanyRoleTest extends TestCase
 
         $this->expectException(GraphQlAuthorizationException::class);
 
-        $this->resolve(['company_id' => 7, 'code' => 'buyer', 'name' => 'Buyer']);
+        $this->resolve(['company_id' => 7, 'code' => 'approver', 'name' => 'Approver']);
     }
 
     public function testItRequiresCompanyCodeAndName(): void

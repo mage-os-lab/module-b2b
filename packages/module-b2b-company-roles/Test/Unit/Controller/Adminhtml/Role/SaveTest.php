@@ -15,6 +15,7 @@ use Magento\Framework\Message\ManagerInterface;
 use MageOS\B2BCompanyRoles\Api\CompanyRoleRepositoryInterface;
 use MageOS\B2BCompanyRoles\Api\Data\CompanyRoleInterface;
 use MageOS\B2BCompanyRoles\Api\Data\CompanyRoleInterfaceFactory;
+use MageOS\B2BCompany\Model\BaseRolePermissions;
 use MageOS\B2BCompanyRoles\Controller\Adminhtml\Role\Save;
 use MageOS\B2BCompanyRoles\Model\CapabilityRegistry;
 use MageOS\B2BCompanyRoles\Model\CompanyRole;
@@ -56,7 +57,8 @@ class SaveTest extends TestCase
             $context,
             $this->roleRepository,
             $roleFactory,
-            new CapabilityRegistry(['Purchasing' => ['manage_purchasing' => 'Manage purchasing']])
+            new CapabilityRegistry(['Purchasing' => ['manage_purchasing' => 'Manage purchasing']]),
+            new BaseRolePermissions()
         );
     }
 
@@ -64,11 +66,11 @@ class SaveTest extends TestCase
     {
         $this->request->method('getPostValue')->willReturn([
             'company_id' => '7',
-            'code' => 'buyer',
-            'name' => 'Buyer',
+            'code' => 'approver',
+            'name' => 'Approver',
             'resources' => ['manage_purchasing'],
         ]);
-        $this->roleRepository->method('getByCode')->with(7, 'buyer')->willReturn(null);
+        $this->roleRepository->method('getByCode')->with(7, 'approver')->willReturn(null);
 
         $role = $this->createStub(CompanyRole::class);
         $this->roleRepository->expects(self::once())->method('save')->willReturn($role);
@@ -83,8 +85,8 @@ class SaveTest extends TestCase
     {
         $this->request->method('getPostValue')->willReturn([
             'company_id' => '7',
-            'code' => 'buyer',
-            'name' => 'Buyer',
+            'code' => 'approver',
+            'name' => 'Approver',
             'resources' => ['not_a_capability'],
         ]);
 
@@ -99,15 +101,37 @@ class SaveTest extends TestCase
     {
         $this->request->method('getPostValue')->willReturn([
             'company_id' => '7',
-            'code' => 'buyer',
-            'name' => 'Buyer',
+            'code' => 'approver',
+            'name' => 'Approver',
             'resources' => ['manage_purchasing'],
         ]);
 
         $existing = $this->createStub(CompanyRoleInterface::class);
         $existing->method('getRoleId')->willReturn(5);
-        $this->roleRepository->method('getByCode')->with(7, 'buyer')->willReturn($existing);
+        $this->roleRepository->method('getByCode')->with(7, 'approver')->willReturn($existing);
 
+        $this->roleRepository->expects(self::never())->method('save');
+        $this->messageManager->expects(self::once())->method('addErrorMessage');
+        $this->redirect->expects(self::once())->method('setPath')->with('*/*/new')->willReturnSelf();
+
+        $this->controller->execute();
+    }
+
+    /**
+     * A base code (admin, buyer) carries built-in permissions a role row cannot
+     * change, so the controller must refuse to persist a custom role that reuses
+     * one rather than store a grant the resolver will silently ignore.
+     */
+    public function testItRejectsAReservedBaseCode(): void
+    {
+        $this->request->method('getPostValue')->willReturn([
+            'company_id' => '7',
+            'code' => 'buyer',
+            'name' => 'Buyer',
+            'resources' => ['manage_purchasing'],
+        ]);
+
+        $this->roleRepository->expects(self::never())->method('getByCode');
         $this->roleRepository->expects(self::never())->method('save');
         $this->messageManager->expects(self::once())->method('addErrorMessage');
         $this->redirect->expects(self::once())->method('setPath')->with('*/*/new')->willReturnSelf();

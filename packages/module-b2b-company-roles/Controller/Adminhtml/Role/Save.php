@@ -13,6 +13,7 @@ use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
+use MageOS\B2BCompany\Model\BaseRolePermissions;
 use MageOS\B2BCompanyRoles\Api\CompanyRoleRepositoryInterface;
 use MageOS\B2BCompanyRoles\Api\Data\CompanyRoleInterface;
 use MageOS\B2BCompanyRoles\Api\Data\CompanyRoleInterfaceFactory;
@@ -26,7 +27,8 @@ class Save extends Action implements HttpPostActionInterface
         Context $context,
         private readonly CompanyRoleRepositoryInterface $roleRepository,
         private readonly CompanyRoleInterfaceFactory $roleFactory,
-        private readonly CapabilityRegistry $capabilityRegistry
+        private readonly CapabilityRegistry $capabilityRegistry,
+        private readonly BaseRolePermissions $baseRolePermissions
     ) {
         parent::__construct($context);
     }
@@ -51,8 +53,10 @@ class Save extends Action implements HttpPostActionInterface
             $normalized = $this->normalize($data);
             $companyId = $this->companyId($normalized);
 
+            $code = (string) ($normalized[CompanyRoleInterface::CODE] ?? '');
             $this->assertResourcesAreDeclared($normalized['resources']);
-            $this->assertCodeIsUnique($companyId, (string) ($normalized[CompanyRoleInterface::CODE] ?? ''), $roleId);
+            $this->assertCodeIsNotReserved($code);
+            $this->assertCodeIsUnique($companyId, $code, $roleId);
 
             $role->addData($normalized);
             $role = $this->roleRepository->save($role);
@@ -125,6 +129,23 @@ class Save extends Action implements HttpPostActionInterface
             if (!$this->capabilityRegistry->has((string) $token)) {
                 throw new LocalizedException(__('Unknown capability "%1".', (string) $token));
             }
+        }
+    }
+
+    /**
+     * The base codes (admin, buyer) carry fixed, built-in permissions that a
+     * company role row can neither grant nor revoke, so a custom role must not
+     * reuse them — otherwise its resources would persist yet be silently ignored
+     * by the resolver. {@see BaseRolePermissions}
+     *
+     * @throws LocalizedException
+     */
+    private function assertCodeIsNotReserved(string $code): void
+    {
+        if ($this->baseRolePermissions->appliesTo($code)) {
+            throw new LocalizedException(
+                __('The code "%1" is reserved for a built-in role and cannot be used for a custom role.', $code)
+            );
         }
     }
 
