@@ -67,6 +67,36 @@ class CompanyUnitManagementTest extends TestCase
         self::assertSame($unit, $this->management->getDefaultUnit(7));
     }
 
+    public function testGetUnitsReturnsActiveUnitsDefaultFirstThenByName(): void
+    {
+        $this->unitFactory->expects(self::never())->method('create');
+
+        $warehouse = $this->unit('Warehouse', false);
+        $default = $this->unit('HQ', true);
+        $atelier = $this->unit('Atelier', false);
+        $this->unitRepository->expects(self::once())->method('getList')
+            ->willReturn($this->results([$warehouse, $default, $atelier]));
+
+        self::assertSame([$default, $atelier, $warehouse], $this->management->getUnits(7));
+    }
+
+    public function testGetUnitsIsEmptyWhenTheCompanyHasNoUnits(): void
+    {
+        $this->unitFactory->expects(self::never())->method('create');
+        $this->unitRepository->expects(self::once())->method('getList')->willReturn($this->results([]));
+
+        self::assertSame([], $this->management->getUnits(7));
+    }
+
+    private function unit(string $name, bool $isDefault): CompanyUnitInterface&Stub
+    {
+        $unit = $this->createStub(CompanyUnitInterface::class);
+        $unit->method('getName')->willReturn($name);
+        $unit->method('isDefault')->willReturn($isDefault);
+
+        return $unit;
+    }
+
     /**
      * @param array<int, CompanyUnitInterface> $items
      */

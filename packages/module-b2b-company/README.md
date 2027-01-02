@@ -16,8 +16,9 @@ addresses**, with an admin UI and an HMAC-signed member invite/accept flow.
   limits checkout (when buying as the company) to the chosen methods; empty means
   no restriction. `CompanyPaymentMethodManagementInterface` resolves it
   most-specific-wins (a unit's own list overrides the company's); enforcement
-  lives in `mage-os/module-b2b-sales`. The admin field edits the company-wide
-  list — per-unit editing is a follow-up.
+  lives in `mage-os/module-b2b-sales`. The form also has a **Per-Unit Payment
+  Methods** section — one multiselect per unit — so a unit can override the
+  company-wide list; leaving a unit's field empty inherits it.
 
 ## Requirements
 
@@ -118,9 +119,21 @@ an optional `permission` names a capability the member must hold.
   (rather than extending the shipped `CompanyMember` model), add the two methods.
 
 - `invite()` now refuses an address that is already an active member whether it
-  is matched by the invited email *or* by the customer account that owns it, and
-  serializes concurrent invites for the same address under a lock, so re-invites
-  no longer risk a duplicate-membership save failure.
+  is matched by the invited email *or* by the customer account that owns it
+  (resolved across the company's website, or every website for an All-Websites
+  company), and serializes concurrent invites for the same address under a lock,
+  so re-invites no longer risk a duplicate-membership save failure. It also
+  refuses to run inside an open database transaction.
+
+- Two `@api` interfaces gained a method (for per-unit payment-method admin
+  editing). If you **implement** either interface yourself rather than extend the
+  shipped class, add the new method:
+  - `CompanyPaymentMethodManagementInterface::getConfiguredMethodCodes(int $companyId, ?int $unitId = null): array`
+    — the method codes configured for exactly one scope (no company→unit
+    inheritance), so an admin field shows a unit's own list rather than the
+    resolved fallback.
+  - `CompanyUnitManagementInterface::getUnits(int $companyId): array` — a company's
+    active units, the default first.
 
 ## Tests
 

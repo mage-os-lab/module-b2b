@@ -37,6 +37,14 @@ class CompanyPaymentMethodManagement implements CompanyPaymentMethodManagementIn
     /**
      * @inheritDoc
      */
+    public function getConfiguredMethodCodes(int $companyId, ?int $unitId = null): array
+    {
+        return $this->codesFor($companyId, $unitId);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function setAllowedMethodCodes(int $companyId, array $methodCodes, ?int $unitId = null): void
     {
         $connection = $this->resource->getConnection();
