@@ -25,4 +25,14 @@ interface CompanyUnitManagementInterface
      * @throws CouldNotSaveException
      */
     public function getDefaultUnit(int $companyId): CompanyUnitInterface;
+
+    /**
+     * The company's active units, the default first and the rest by name — the
+     * set an admin edits per-unit settings for. Retired (is_active = 0) units are
+     * omitted; an empty array means the company has not been saved yet (its
+     * default is created on save).
+     *
+     * @return CompanyUnitInterface[]
+     */
+    public function getUnits(int $companyId): array;
 }

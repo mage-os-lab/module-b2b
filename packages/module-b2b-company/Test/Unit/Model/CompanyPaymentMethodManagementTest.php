@@ -73,6 +73,36 @@ class CompanyPaymentMethodManagementTest extends TestCase
         self::assertSame(['purchaseorder', 'checkmo'], $this->reading($factory)->getAllowedMethodCodes(7));
     }
 
+    public function testGetConfiguredReturnsTheCompanyWideListAtCompanyScope(): void
+    {
+        $filters = [];
+        $factory = $this->createMock(CollectionFactory::class);
+        $factory->expects(self::once())->method('create')->willReturn($this->collection(['checkmo'], $filters));
+
+        self::assertSame(['checkmo'], $this->reading($factory)->getConfiguredMethodCodes(7));
+        self::assertSame(['null' => true], $filters['unit_id']);
+    }
+
+    public function testGetConfiguredReturnsAUnitsOwnList(): void
+    {
+        $filters = [];
+        $factory = $this->createMock(CollectionFactory::class);
+        $factory->expects(self::once())->method('create')->willReturn($this->collection(['banktransfer'], $filters));
+
+        self::assertSame(['banktransfer'], $this->reading($factory)->getConfiguredMethodCodes(7, 4));
+        self::assertSame(4, $filters['unit_id']);
+    }
+
+    public function testGetConfiguredDoesNotFallBackToTheCompanyWideList(): void
+    {
+        // A unit with no own list returns [] — NOT the company-wide list. Proven
+        // by the single query: the resolving getAllowedMethodCodes() would run two.
+        $factory = $this->createMock(CollectionFactory::class);
+        $factory->expects(self::once())->method('create')->willReturn($this->collection([]));
+
+        self::assertSame([], $this->reading($factory)->getConfiguredMethodCodes(7, 4));
+    }
+
     public function testSetReplacesTheCompanyWideList(): void
     {
         $connection = $this->createMock(AdapterInterface::class);
