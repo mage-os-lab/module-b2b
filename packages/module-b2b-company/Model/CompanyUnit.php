@@ -73,6 +73,17 @@ class CompanyUnit extends AbstractExtensibleModel implements CompanyUnitInterfac
         return $this->setData(self::IS_ACTIVE, $isActive ? 1 : 0);
     }
 
+    public function getPaymentTerms(): ?string
+    {
+        $value = $this->getData(self::PAYMENT_TERMS);
+        return $value === null ? null : (string) $value;
+    }
+
+    public function setPaymentTerms(?string $paymentTerms): CompanyUnitInterface
+    {
+        return $this->setData(self::PAYMENT_TERMS, $paymentTerms);
+    }
+
     public function getCreatedAt(): ?string
     {
         $value = $this->getData(self::CREATED_AT);

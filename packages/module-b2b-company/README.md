@@ -15,6 +15,14 @@ addresses**, with an admin UI and an HMAC-signed member invite/accept flow.
   lives in `mage-os/module-b2b-sales`. The form also has a **Per-Unit Payment
   Methods** section — one multiselect per unit — so a unit can override the
   company-wide list; leaving a unit's field empty inherits it.
+- Payment terms: a company carries a `payment_terms` code (e.g. `net_30`) and a
+  unit may carry its own that overrides it (most-specific-wins). They are
+  snapshotted onto Purchase Order orders by `mage-os/module-b2b-sales`. The
+  company-wide value has an admin field; per-unit terms are set via the API for
+  now (admin editing is a follow-up). `CompanyUnitInterface` gains
+  `getPaymentTerms()` / `setPaymentTerms()`; a custom implementation of that
+  `@api` interface must add them, and Company and `mage-os/module-b2b-sales`
+  should be upgraded together (see the Sales README).
 
 ## Requirements
 

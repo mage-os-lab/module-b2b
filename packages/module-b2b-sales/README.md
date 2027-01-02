@@ -12,7 +12,10 @@ of the context it was placed in.
 - Extension attributes + read plugins surface the context on the cart and order
   APIs.
 - An observer on `sales_model_service_quote_submit_before` copies the cart's
-  context onto the order, with its snapshots, at placement time.
+  context onto the order, with its snapshots, at placement time. `payment_terms`
+  is a Purchase Order concept: it is snapshotted only when the order is paid by
+  Purchase Order, and the buying unit's own terms win over the company's when set
+  (most-specific-wins).
 
 This is **Slice A** of the purchasing spine (attribution). The buying-context
 switch (Slice B) and checkout enforcement / pricing (Slice C) build on these
@@ -71,6 +74,25 @@ composer require mage-os/module-b2b-sales
 bin/magento module:enable MageOS_B2BSales
 bin/magento setup:upgrade
 ```
+
+## Upgrade notes
+
+### Upgrade the Company core alongside this package
+
+The payment-terms snapshot reads the buying unit's terms through
+`CompanyUnitInterface::getPaymentTerms()`, added to the Company core in the same
+release, so `mage-os/module-b2b-company` and `mage-os/module-b2b-sales` must move
+together:
+
+- An **older Sales** package does not read the unit's terms, so a Purchase Order
+  snapshots the company-wide terms even when the unit overrides them (e.g. NET45
+  instead of the unit's NET15).
+- `getPaymentTerms()` / `setPaymentTerms()` are an `@api` addition to
+  `CompanyUnitInterface`. A **custom implementation** of that interface (rather
+  than the shipped `CompanyUnit` model) must add the two methods or it will fail
+  to load under the new Sales package.
+
+Run a single `composer update mage-os/module-b2b-*` so both upgrade at once.
 
 ## Tests
 
