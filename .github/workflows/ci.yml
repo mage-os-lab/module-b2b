@@ -126,15 +126,20 @@ jobs:
       # the unit suite cannot reach (the company_member (company, customer)
       # unique key, one row reused across invite/accept/disable/re-invite, and
       # the refusal to run inside an open transaction).
+      # MySQL (not MariaDB): GitHub runners ship MySQL 8's mysqldump, which the
+      # integration framework invokes after install to snapshot the DB. That
+      # mysqldump probes information_schema.COLUMN_STATISTICS, which does not
+      # exist on MariaDB, so a MariaDB server fails the dump. Matching vendors
+      # keeps the snapshot working.
       mysql:
-        image: mariadb:11.4
+        image: mysql:8.0
         env:
-          MARIADB_ROOT_PASSWORD: magento
-          MARIADB_DATABASE: magento_integration_tests
+          MYSQL_ROOT_PASSWORD: magento
+          MYSQL_DATABASE: magento_integration_tests
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-cmd="mysqladmin ping -uroot -pmagento"
           --health-interval=10s --health-timeout=5s --health-retries=10
       opensearch:
         image: opensearchproject/opensearch:2.19.1
