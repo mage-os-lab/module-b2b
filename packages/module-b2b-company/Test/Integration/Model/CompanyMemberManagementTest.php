@@ -13,6 +13,7 @@ use Magento\Customer\Api\Data\CustomerInterfaceFactory;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Store\Api\WebsiteRepositoryInterface;
 use Magento\TestFramework\Helper\Bootstrap;
 use MageOS\B2BCompany\Api\CompanyMemberManagementInterface;
 use MageOS\B2BCompany\Api\CompanyMemberRepositoryInterface;
@@ -54,6 +55,7 @@ class CompanyMemberManagementTest extends TestCase
     private AccountManagementInterface $accountManagement;
     private SearchCriteriaBuilder $searchCriteriaBuilder;
     private ResourceConnection $resource;
+    private WebsiteRepositoryInterface $websiteRepository;
 
     protected function setUp(): void
     {
@@ -67,6 +69,7 @@ class CompanyMemberManagementTest extends TestCase
         $this->accountManagement = $objectManager->get(AccountManagementInterface::class);
         $this->searchCriteriaBuilder = $objectManager->get(SearchCriteriaBuilder::class);
         $this->resource = $objectManager->get(ResourceConnection::class);
+        $this->websiteRepository = $objectManager->get(WebsiteRepositoryInterface::class);
     }
 
     protected function tearDown(): void
@@ -181,6 +184,37 @@ class CompanyMemberManagementTest extends TestCase
         );
         self::assertSame(MemberStatus::INVITED, $fresh->getStatus());
         self::assertSame(2, $this->memberCount($companyId), 'A stays active; B gets their own row');
+    }
+
+    /**
+     * @magentoDataFixture Magento/Customer/_files/customer_for_second_website.php
+     * @magentoConfigFixture current_store customer/account_share/scope 1
+     */
+    public function testAnAllWebsitesCompanyFindsAMemberScopedToAnotherWebsite(): void
+    {
+        // Account sharing is per-website and the member's account exists only on
+        // the second website ("test"). An All-Websites company (no website id)
+        // must find them there: resolving only on the default website would miss
+        // the account, let the invite through, and then collide on
+        // (company_id, customer_id) at acceptance.
+        $websiteId = (int) $this->websiteRepository->get('test')->getId();
+        $email = 'customer@example.com';
+        $customerId = (int) $this->customerRepository->get($email, $websiteId)->getId();
+
+        $companyId = $this->createCompany(); // no website id => all websites
+
+        $member = $this->management->invite($companyId, $email);
+        $token = $this->management->generateInviteToken($member);
+        $this->management->acceptInvite((int) $member->getMemberId(), $token, $customerId);
+
+        try {
+            $this->management->invite($companyId, $email);
+            self::fail('Re-inviting a member scoped to another website should be refused.');
+        } catch (LocalizedException $e) {
+            self::assertStringContainsString('already an active member', $e->getMessage());
+        }
+
+        self::assertSame(1, $this->memberCount($companyId), 'the cross-website member yields exactly one row');
     }
 
     public function testInviteIsRefusedInsideAnOpenTransaction(): void
